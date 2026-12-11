@@ -65,7 +65,7 @@ target_compile_options(mp3lame PRIVATE -w -fno-sanitize=all)
 # Speech to text for the agent's voice messages, on this Mac (MIT), with Metal.
 FetchContent_Declare(whisper
     GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
-    GIT_TAG v1.9.5
+    GIT_TAG v1.9.6
     GIT_SHALLOW TRUE)
 set(BUILD_SHARED_LIBS OFF CACHE INTERNAL "")
 set(WHISPER_BUILD_TESTS OFF CACHE INTERNAL "")
@@ -119,7 +119,7 @@ endfunction()
 if(GK_BUILD_TESTS)
     FetchContent_Declare(Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG v3.16.0
+        GIT_TAG v3.16.1
         GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(Catch2)
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
