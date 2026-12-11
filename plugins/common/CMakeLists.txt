@@ -16,7 +16,7 @@ set_source_files_properties(
     ${CMAKE_CURRENT_SOURCE_DIR}/Look.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Presets.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Widgets.cpp
-    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wfloat-equal")
+    PROPERTIES COMPILE_OPTIONS "${GK_WARNING_OPTIONS}")
 
 # One plugin target, the GrooveKit way: a VST3 the app bundles, with JUCE kept inside it.
 function(gk_add_plugin name)
@@ -49,7 +49,7 @@ function(gk_add_plugin name)
     target_compile_definitions(${name} PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(${name} PRIVATE gk_plugin_common juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)
     gk_optimise_third_party()
-    set_source_files_properties(${GK_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wfloat-equal")
+    set_source_files_properties(${GK_SOURCES} PROPERTIES COMPILE_OPTIONS "${GK_WARNING_OPTIONS}")
     set_target_properties(${name} ${name}_VST3 PROPERTIES
         C_VISIBILITY_PRESET hidden
         CXX_VISIBILITY_PRESET hidden
@@ -58,9 +58,5 @@ function(gk_add_plugin name)
         VISIBILITY_INLINES_HIDDEN TRUE)
 
     # Every plugin lands in one folder, where the engine and the app's packaging find them.
-    add_custom_command(TARGET ${name}_VST3 POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${GK_PLUGINS_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E rm -rf "${GK_PLUGINS_DIR}/${GK_PRODUCT}.vst3"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:${name}_VST3>" "${GK_PLUGINS_DIR}/${GK_PRODUCT}.vst3"
-        COMMENT "Collecting ${GK_PRODUCT}.vst3")
+    gk_collect_plugin(${name}_VST3 "${GK_PRODUCT}")
 endfunction()

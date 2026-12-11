@@ -16,6 +16,13 @@ namespace gk::listening
 class Models
 {
 public:
+    /** ONNX Runtime's library, as it's called on this system. */
+   #if defined (_WIN32)
+    static constexpr const char* runtimeFileName = "onnxruntime.dll";
+   #else
+    static constexpr const char* runtimeFileName = "libonnxruntime.dylib";
+   #endif
+
     explicit Models (std::filesystem::path folder);
     ~Models();
 
@@ -46,7 +53,7 @@ public:
     std::filesystem::path clapVocabulary() const  { return folder / "clap-vocab.json"; }
     std::filesystem::path clapMerges() const      { return folder / "clap-merges.txt"; }
     std::filesystem::path separator() const       { return folder / "htdemucs.onnx"; }
-    std::filesystem::path runtime() const         { return folder / "libonnxruntime.dylib"; }
+    std::filesystem::path runtime() const         { return folder / runtimeFileName; }
 
     /** Loads ONNX Runtime from the folder (see loadOnnxRuntime). Throws if the models aren't
         downloaded. */
@@ -65,5 +72,8 @@ private:
 /** Copies the file at member (a path inside the archive) out of a .tgz to target. Throws if
     it isn't there. */
 void extractFromTarGz (const std::filesystem::path& archive, const std::string& member, const std::filesystem::path& target);
+
+/** The same out of a .zip. */
+void extractFromZip (const std::filesystem::path& archive, const std::string& member, const std::filesystem::path& target);
 
 } // namespace gk::listening

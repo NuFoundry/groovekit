@@ -21,10 +21,20 @@ namespace
 
     // Pinned to revisions, so the files never change under the sizes checked here.
     constexpr const char* clapRepo = "https://huggingface.co/Xenova/larger_clap_music_and_speech/resolve/e9fd5ac1dbf3280936a7fc3ec8a020453ff184db/";
-    constexpr const char* runtimeVersion = "1.31.1";
+
+    // ONNX Runtime's own build for the system, and where its library is inside the archive.
+   #if defined (_WIN32)
+    constexpr const char* runtimeMember = "onnxruntime-win-x64-1.31.1/lib/onnxruntime.dll";
+   #else
+    constexpr const char* runtimeMember = "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib";
+   #endif
 
     const File files[] = {
-        { "libonnxruntime.dylib", "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1/onnxruntime-osx-arm64-1.31.1.tgz", 36936435, 44797256 },
+       #if defined (_WIN32)
+        { Models::runtimeFileName, "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1/onnxruntime-win-x64-1.31.1.zip", 82929944, 17253728 },
+       #else
+        { Models::runtimeFileName, "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1/onnxruntime-osx-arm64-1.31.1.tgz", 36936435, 44797256 },
+       #endif
         { "clap-audio.onnx", "onnx/audio_model_quantized.onnx", 78155433, 78155433 },
         { "clap-text.onnx", "onnx/text_model_quantized.onnx", 126603262, 126603262 },
         { "clap-vocab.json", "vocab.json", 798293, 798293 },
@@ -136,11 +146,12 @@ void Models::download (std::function<void (const Status&)> onProgress)
                 if (std::filesystem::file_size (target, ec) != static_cast<uintmax_t> (f.finalSize))
                 {
                     const auto url = urlOf (f);
-                    const bool archive = url.ends_with (".tgz");
+                    const bool zip = url.ends_with (".zip");
+                    const bool archive = zip || url.ends_with (".tgz");
                     auto downloaded = target;
 
                     if (archive)
-                        downloaded += ".tgz";
+                        downloaded += zip ? ".zip" : ".tgz";
 
                     downloadFile (url, downloaded, f.size, [&] (int64_t bytes)
                     {
@@ -149,8 +160,11 @@ void Models::download (std::function<void (const Status&)> onProgress)
 
                     if (archive)
                     {
-                        const auto member = std::string ("onnxruntime-osx-arm64-") + runtimeVersion + "/lib/libonnxruntime." + runtimeVersion + ".dylib";
-                        extractFromTarGz (downloaded, member, target);
+                        if (zip)
+                            extractFromZip (downloaded, runtimeMember, target);
+                        else
+                            extractFromTarGz (downloaded, runtimeMember, target);
+
                         std::filesystem::remove (downloaded, ec);
                     }
                 }
@@ -224,6 +238,30 @@ void extractFromTarGz (const std::filesystem::path& archive, const std::string& 
     }
 
     throw std::runtime_error (member + " isn't in " + archive.string());
+}
+
+void extractFromZip (const std::filesystem::path& archive, const std::string& member, const std::filesystem::path& target)
+{
+    juce::ZipFile zip (juce::File (archive.string()));
+    const auto index = zip.getIndexOfFileName (member);
+
+    if (index < 0)
+        throw std::runtime_error (member + " isn't in " + archive.string());
+
+    const auto partial = target.string() + ".extract";
+    juce::File out (partial);
+    out.deleteFile();
+
+    {
+        std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (index));
+        juce::FileOutputStream stream (out);
+        const auto size = in != nullptr ? zip.getEntry (index)->uncompressedSize : -1;
+
+        if (in == nullptr || ! stream.openedOk() || stream.writeFromInputStream (*in, size) != size)
+            throw std::runtime_error ("Couldn't extract " + member);
+    }
+
+    std::filesystem::rename (partial, target);
 }
 
 } // namespace gk::listening

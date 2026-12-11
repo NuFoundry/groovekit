@@ -242,8 +242,8 @@ TEST_CASE ("Candidates are heard in the song, in the channel's place")
     // Auditions go to the cache folder: a test one, not the user's.
     const auto* before = std::getenv ("GROOVEKIT_CACHE_DIR");
     const std::optional<std::string> saved = before != nullptr ? std::optional<std::string> (before) : std::nullopt;
-    setenv ("GROOVEKIT_CACHE_DIR", (test::tempDir() / "mix-cache").c_str(), 1);
-    struct Restore { std::optional<std::string> value; ~Restore() { if (value) setenv ("GROOVEKIT_CACHE_DIR", value->c_str(), 1); else unsetenv ("GROOVEKIT_CACHE_DIR"); } } restore { saved };
+    { const auto cache = (test::tempDir() / "mix-cache").string(); gk::platform::setEnvironment ("GROOVEKIT_CACHE_DIR", &cache); }
+    struct Restore { std::optional<std::string> value; ~Restore() { gk::platform::setEnvironment ("GROOVEKIT_CACHE_DIR", value ? &*value : nullptr); } } restore { saved };
 
     auto commands = Json::array ({
         Json { { "type", "setKey" }, { "key", "A minor" } },

@@ -62,6 +62,8 @@ namespace
     }
 }
 
+// Audio Units are the Mac's: these host the ones that come with it.
+#if JUCE_MAC
 TEST_CASE ("Scanning finds Apple's Audio Units")
 {
     auto& catalog = appleUnits();
@@ -160,6 +162,8 @@ TEST_CASE ("Plugin state is captured into the project and restored")
     renderToWav (compiled, session->getProject(), file, {});
     CHECK (analysis::rmsDb (analysis::loadAudio (file), { 0, 0.1, {} }) < -30);
 }
+
+#endif
 
 TEST_CASE ("GrooveKit's synth is registered without a scan, and plays")
 {

@@ -6,10 +6,10 @@
 
 #include <juce_dsp/juce_dsp.h>
 
-#include <CoreFoundation/CoreFoundation.h>
 #include <fstream>
 
 #if defined (__APPLE__)
+ #include <CoreFoundation/CoreFoundation.h>
  #include <Accelerate/Accelerate.h>
 #endif
 
@@ -182,6 +182,7 @@ namespace
     }
 
     // Unicode's letters and numbers, as the tokenizer's \p{L} and \p{N} mean them.
+   #if defined (__APPLE__)
     bool isLetter (juce::juce_wchar c)
     {
         static const auto letters = CFCharacterSetGetPredefined (kCFCharacterSetLetter);
@@ -193,6 +194,11 @@ namespace
         static const auto numbers = CFCharacterSetGetPredefined (kCFCharacterSetDecimalDigit);
         return CFCharacterSetIsLongCharacterMember (numbers, static_cast<UTF32Char> (c));
     }
+   #else
+    // The C library's classes, which agree with Unicode's for the text people type.
+    bool isLetter (juce::juce_wchar c)  { return juce::CharacterFunctions::isLetter (c); }
+    bool isNumber (juce::juce_wchar c)  { return juce::CharacterFunctions::isDigit (c); }
+   #endif
 
     bool isSpace (juce::juce_wchar c)   { return juce::CharacterFunctions::isWhitespace (c); }
 

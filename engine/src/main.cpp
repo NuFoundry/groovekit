@@ -11,6 +11,7 @@
 #include "listening/Voices.h"
 #include "live/LiveEngine.h"
 #include "plugins/PluginCatalog.h"
+#include "platform/Platform.h"
 #include "plugins/WindowOrder.h"
 #include "render/Render.h"
 #include "session/RecentProjects.h"
@@ -21,7 +22,6 @@
 #include <csignal>
 #include <fstream>
 #include <optional>
-#include <signal.h>
 #include <iostream>
 
 namespace
@@ -163,7 +163,7 @@ Add --verbose to see engine log messages.
                 auto info = nlohmann::json::parse (in);
                 const auto pid = info.value ("pid", 0);
 
-                if (pid <= 0 || (kill (pid, 0) != 0 && errno == ESRCH))
+                if (pid <= 0 || ! gk::platform::isProcessRunning (pid))
                 {
                     in.close();
                     std::filesystem::remove (entry.path(), ec);
@@ -231,7 +231,7 @@ Add --verbose to see engine log messages.
         gk::listening::Listening listening (library, listeningFiles);
         listening.startIndexing();
 
-        const auto pid = static_cast<int> (getpid());
+        const auto pid = gk::platform::processId();
         const auto registration = engineRegistry() / (std::to_string (pid) + ".json");
         const auto recents = gk::EngineContext::getAppDataFolder() / "recent.json";
         const bool audio = ! args.get ("--no-audio");
@@ -345,7 +345,7 @@ Add --verbose to see engine log messages.
         {
             juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
 
-            if (parentPid > 0 && kill (parentPid, 0) != 0 && errno == ESRCH)
+            if (parentPid > 0 && ! gk::platform::isProcessRunning (parentPid))
                 break;
         }
 

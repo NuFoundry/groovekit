@@ -35,7 +35,7 @@ gk_optimise_third_party()
 
 # Warnings for our own code, not JUCE's.
 set_source_files_properties(Source/Parameters.cpp Source/PluginEditor.cpp Source/PluginProcessor.cpp Source/Synth.cpp
-    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wfloat-equal")
+    PROPERTIES COMPILE_OPTIONS "${GK_WARNING_OPTIONS}")
 
 # Nothing of JUCE visible outside the plug-in, so it never binds to a host's own JUCE (GrooveKit's
 # engine is built with JUCE too) and the two don't mix up their objects.
@@ -47,8 +47,4 @@ set_target_properties(Triad Triad_VST3 PROPERTIES
     VISIBILITY_INLINES_HIDDEN TRUE)
 
 # Beside the other plugins, where the engine and the app's packaging find them.
-add_custom_command(TARGET Triad_VST3 POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${GK_PLUGINS_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${GK_PLUGINS_DIR}/Triad.vst3"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:Triad_VST3>" "${GK_PLUGINS_DIR}/Triad.vst3"
-    COMMENT "Collecting Triad.vst3")
+gk_collect_plugin(Triad_VST3 Triad)

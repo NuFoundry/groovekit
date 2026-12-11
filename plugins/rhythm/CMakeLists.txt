@@ -18,5 +18,5 @@ target_include_directories(gk_rhythm INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 # options belong to the directory whose target compiles it).
 function(gk_link_rhythm target)
     target_link_libraries(${target} PRIVATE gk_rhythm)
-    set_source_files_properties(${GK_RHYTHM_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wfloat-equal")
+    set_source_files_properties(${GK_RHYTHM_SOURCES} PROPERTIES COMPILE_OPTIONS "${GK_WARNING_OPTIONS}")
 endfunction()

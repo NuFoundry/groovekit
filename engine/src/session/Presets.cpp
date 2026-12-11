@@ -102,7 +102,9 @@ namespace
       "band2ThresholdDb": -36, "band2Ratio": 12, "band2AttackMs": 1, "band2ReleaseMs": 50, "band2GainDb": 8,
       "band3ThresholdDb": -40, "band3Ratio": 12, "band3AttackMs": 0.5, "band3ReleaseMs": 40, "band3GainDb": 4 } },
     { "name": "Neutral (does nothing)", "params": { "band1Ratio": 1, "band2Ratio": 1, "band3Ratio": 1, "band4Ratio": 1 } }
-  ],
+  ],)json"
+    // (In two pieces: one compiler takes string literals of up to 16 KB each.)
+    R"json(
   "limiter": [
     { "name": "Streaming (-1 dB ceiling)", "params": { "inputGainDb": 0, "ceilingDb": -1, "releaseMs": 100 } },
     { "name": "Loud", "params": { "inputGainDb": 6, "ceilingDb": -0.3, "releaseMs": 60 } }

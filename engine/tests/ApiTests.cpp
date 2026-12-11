@@ -376,8 +376,8 @@ TEST_CASE ("Mastering like a reference closes the gap in loudness and tone, as o
 {
     // The references' profiles are kept in the cache: this test's own.
     const auto saved = std::getenv ("GROOVEKIT_CACHE_DIR") ? std::optional<std::string> (std::getenv ("GROOVEKIT_CACHE_DIR")) : std::nullopt;
-    setenv ("GROOVEKIT_CACHE_DIR", (test::tempDir() / "master-match-cache").c_str(), 1);
-    struct Restore { std::optional<std::string> value; ~Restore() { if (value) setenv ("GROOVEKIT_CACHE_DIR", value->c_str(), 1); else unsetenv ("GROOVEKIT_CACHE_DIR"); } } restore { saved };
+    { const auto cache = (test::tempDir() / "master-match-cache").string(); gk::platform::setEnvironment ("GROOVEKIT_CACHE_DIR", &cache); }
+    struct Restore { std::optional<std::string> value; ~Restore() { gk::platform::setEnvironment ("GROOVEKIT_CACHE_DIR", value ? &*value : nullptr); } } restore { saved };
 
     Harness h;
     auto kick = test::fixture ("kick.wav").string();
@@ -798,7 +798,7 @@ TEST_CASE ("Style guides are listed, read, edited, restored, and set as the song
 {
     const auto folder = test::tempDir() / "guides";
     std::filesystem::remove_all (folder);
-    ::setenv ("GROOVEKIT_GUIDES", folder.string().c_str(), 1);
+    { const auto guides = folder.string(); gk::platform::setEnvironment ("GROOVEKIT_GUIDES", &guides); }
 
     Harness h;
     auto list = h.call ("guides.list")["result"];
@@ -854,7 +854,7 @@ TEST_CASE ("Style guides are listed, read, edited, restored, and set as the song
     hiddenList = h.call ("guides.list")["result"]["guides"];
     CHECK (std::none_of (hiddenList.begin(), hiddenList.end(), [] (auto& g) { return g.value ("hidden", false); }));
 
-    ::unsetenv ("GROOVEKIT_GUIDES");
+    gk::platform::setEnvironment ("GROOVEKIT_GUIDES", nullptr);
 }
 
 TEST_CASE ("Requests that render are answered later and don't hold up the others")

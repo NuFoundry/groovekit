@@ -1,5 +1,7 @@
 #include "Stretch.h"
 
+#include "EngineContext.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 
@@ -146,8 +148,12 @@ fs::path getDefaultCacheDir()
         return env;
 
     // Not the system temp folder: Tracktion won't play files from there.
+   #if JUCE_MAC
     auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName().toStdString();
     return fs::path (home) / "Library" / "Caches" / "GrooveKit";
+   #else
+    return gk::EngineContext::getAppDataFolder() / "Cache";
+   #endif
 }
 
 namespace

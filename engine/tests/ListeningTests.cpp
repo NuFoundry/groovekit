@@ -68,6 +68,28 @@ TEST_CASE ("A file comes out of a .tgz")
     CHECK_THROWS (extractFromTarGz (dir / "pkg.tgz", "pkg/lib/missing", dir / "c"));
 }
 
+TEST_CASE ("A file comes out of a .zip")
+{
+    const auto dir = gk::test::tempDir() / "zip";
+    fs::create_directories (dir);
+    const juce::File archive ((dir / "pkg.zip").string());
+    archive.deleteFile();
+
+    {
+        juce::ZipFile::Builder builder;
+        builder.addEntry (new juce::MemoryInputStream ("first", 5, true), 9, "pkg/lib/a.txt", juce::Time::getCurrentTime());
+        const auto text = juce::String::repeatedString ("0123456789", 300);
+        builder.addEntry (new juce::MemoryInputStream (text.toRawUTF8(), text.getNumBytesAsUTF8(), true), 9, "pkg/lib/b.bin", juce::Time::getCurrentTime());
+        juce::FileOutputStream out (archive);
+        REQUIRE (out.openedOk());
+        REQUIRE (builder.writeToStream (out, nullptr));
+    }
+
+    extractFromZip (dir / "pkg.zip", "pkg/lib/b.bin", dir / "b.bin");
+    CHECK (juce::File ((dir / "b.bin").string()).loadFileAsString() == juce::String::repeatedString ("0123456789", 300));
+    CHECK_THROWS (extractFromZip (dir / "pkg.zip", "pkg/lib/missing", dir / "c"));
+}
+
 TEST_CASE ("The tokenizer reads text like RoBERTa's")
 {
     auto* models = downloadedModels();
