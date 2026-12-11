@@ -43,13 +43,14 @@ namespace
     bool coveredBy (const std::vector<std::filesystem::path>& folders, const std::filesystem::path& folder)
     {
         std::error_code ec;
-        const auto target = std::filesystem::weakly_canonical (folder, ec).string();
+        const auto target = std::filesystem::weakly_canonical (folder, ec);
 
         for (auto& f : folders)
         {
-            const auto base = std::filesystem::weakly_canonical (f, ec).string();
+            const auto base = std::filesystem::weakly_canonical (f, ec);
 
-            if (target == base || target.starts_with (base + "/"))
+            // Every part of the library's folder leads the target's.
+            if (std::mismatch (base.begin(), base.end(), target.begin(), target.end()).first == base.end())
                 return true;
         }
 

@@ -1503,7 +1503,7 @@ std::vector<Id> LiveEngine::stopRecording (const ExecuteOptions& options)
 
             SamplerLayer layer;
             layer.id = "sample";
-            layer.sample = relative.empty() || relative.string().starts_with ("..") ? file.string() : relative.string();
+            layer.sample = relative.empty() || relative.string().starts_with ("..") ? file.string() : relative.generic_string();
 
             if (recordOptions.normalizeLufs)
                 if (const auto lufs = analysis::integratedLufs (*audio); lufs > analysis::silenceDb)
