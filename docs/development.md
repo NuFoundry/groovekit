@@ -106,17 +106,13 @@ Status: the engine, the plugins, the tests, the MCP server and the app's shell h
 and the `windows` job in `.github/workflows/ci.yml` builds, tests and packages them on a Windows
 runner. Nobody has used GrooveKit on Windows yet. Known gaps:
 
-- Paths are taken apart at `/` in places, in the engine (a sample's pack, for one) and in the UI
-  (file and folder names), which Windows' `\` breaks. Expect the first CI runs to fail tests over
-  this, and over anything else the Windows compiler finds: the port was written on a Mac.
+- The port was written on a Mac and checked there with the cross-compile below; expect the
+  Windows compiler and the tests on Windows to find more.
 - Shortcuts are written for the Mac's ⌘. Many take Ctrl as well; they haven't all been checked.
-- Quitting the app stops the engine at once; on a Mac it is asked first, and saves what open
-  plugin windows sound like.
 - Audio goes through Windows' own audio system (WASAPI). ASIO is off: it needs Steinberg's ASIO
   SDK and its licence terms.
 - Audio Units are the Mac's; on Windows the engine hosts VST3 only.
-- The installer isn't signed, so Windows warns before running it, and it doesn't bring the
-  Visual C++ runtime the engine needs (most PCs have it).
+- The installer isn't signed, so Windows warns before running it.
 
 ### Tools
 
@@ -154,8 +150,32 @@ cd ui
 pnpm exec tauri build --bundles nsis
 ```
 
-It lands in `ui\src-tauri\target\release\bundle\nsis`. The app's data folder on Windows is
+It lands in `ui\src-tauri\target\release\bundle\nsis`, and puts the Visual C++ runtime's
+libraries beside the app, so it runs on a PC without them. The app's data folder on Windows is
 `%APPDATA%\GrooveKit`.
+
+An engine is asked to quit by a file, `<pid>.quit`, beside its registration in the app data
+folder's `engines` (Windows has no signal for it): it then saves what its open plugins hold and
+quits, as it does when the process that started it is gone.
+
+### Checking the Windows build on a Mac
+
+The Windows version compiles and links on a Mac with clang-cl and the Windows SDK, which catches
+most of what the Windows compiler would reject, without running anything:
+
+```sh
+brew install llvm lld
+cargo install xwin
+xwin --accept-license splat --output ~/xwin          # the Windows SDK and C run-time, about 600 MB
+XWIN_DIR=~/xwin cmake -B build/windows-check -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/windows-clang-cl.cmake
+ninja -C build/windows-check -k 0
+```
+
+`-k 0` keeps going past what can't work on a Mac: the plugins' last step runs JUCE's
+`juce_vst3_helper`, and listing the tests runs `gk_tests.exe`. With a stand-in for the first on
+the `PATH` (a script of that name that prints `{}`), the plugins, the engine and the tests all
+link. What this builds isn't for shipping.
 
 ## Plugin formats and their SDKs
 
