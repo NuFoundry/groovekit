@@ -10,7 +10,15 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 
-const registry = join(homedir(), "Library", "Application Support", "GrooveKit", "engines");
+/** Where the engine keeps its settings and registers itself (EngineContext::getAppDataFolder). */
+function appData(): string {
+  if (process.env.GROOVEKIT_APP_DATA) return process.env.GROOVEKIT_APP_DATA;
+  return process.platform === "win32"
+    ? join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "GrooveKit")
+    : join(homedir(), "Library", "Application Support", "GrooveKit");
+}
+
+const registry = join(appData(), "engines");
 
 interface EngineInfo {
   url: string;
@@ -56,7 +64,7 @@ function freePort(): Promise<number> {
 
 export function enginePlugin(): Plugin {
   const repo = resolve(import.meta.dirname, "..");
-  const enginePath = process.env.GROOVEKIT_ENGINE ?? join(repo, "build", "dev", "engine", "groovekit-engine");
+  const enginePath = process.env.GROOVEKIT_ENGINE ?? join(repo, "build", "dev", "engine", process.platform === "win32" ? "groovekit-engine.exe" : "groovekit-engine");
   const project = resolve(process.env.GROOVEKIT_PROJECT ?? join(homedir(), "Music", "GrooveKit", "Scratch"));
   let child: ChildProcess | undefined;
   let starting: Promise<EngineInfo> | undefined;

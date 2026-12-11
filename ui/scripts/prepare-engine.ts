@@ -9,15 +9,16 @@ import { join, resolve } from "node:path";
 
 const repo = resolve(import.meta.dirname, "..", "..");
 const triple = execSync("rustc -vV").toString().match(/host: (\S+)/)![1];
-const preset = ["release", "dev"].find((p) => existsSync(join(repo, "build", p, "engine", "groovekit-engine")));
-const source = preset && join(repo, "build", preset, "engine", "groovekit-engine");
+const exe = process.platform === "win32" ? ".exe" : "";
+const preset = ["release", "dev"].find((p) => existsSync(join(repo, "build", p, "engine", `groovekit-engine${exe}`)));
+const source = preset && join(repo, "build", preset, "engine", `groovekit-engine${exe}`);
 
 if (!source) {
   console.error("No engine build; run cmake --build --preset release (or dev) first.");
   process.exit(1);
 }
 
-const target = join(repo, "ui", "src-tauri", "binaries", `groovekit-engine-${triple}`);
+const target = join(repo, "ui", "src-tauri", "binaries", `groovekit-engine-${triple}${exe}`);
 mkdirSync(join(target, ".."), { recursive: true });
 copyFileSync(source, target);
 console.log(`Engine for the app: ${source}`);

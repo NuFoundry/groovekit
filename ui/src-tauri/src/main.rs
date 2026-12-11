@@ -40,11 +40,67 @@ struct Recent {
 }
 
 fn home() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+    let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    PathBuf::from(std::env::var(variable).unwrap_or_default())
 }
 
+/// Where the engine keeps its settings and registers itself (EngineContext::getAppDataFolder).
 fn app_data() -> PathBuf {
-    home().join("Library/Application Support/GrooveKit")
+    if let Ok(path) = std::env::var("GROOVEKIT_APP_DATA") {
+        return PathBuf::from(path);
+    }
+
+    if cfg!(windows) {
+        PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("GrooveKit")
+    } else {
+        home().join("Library/Application Support/GrooveKit")
+    }
+}
+
+#[cfg(unix)]
+fn process_running(pid: i32) -> bool {
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+#[cfg(windows)]
+fn process_running(pid: i32) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
+    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid as u32);
+        if process.is_null() {
+            return false;
+        }
+
+        let mut code = 0u32;
+        let running = GetExitCodeProcess(process, &mut code) != 0 && code == STILL_ACTIVE as u32;
+        CloseHandle(process);
+        running
+    }
+}
+
+/// Asks a process to quit. An engine told so on a Mac puts what its open plugins sound like into
+/// the song first; Windows has no such signal for a process without a window, so it's stopped.
+#[cfg(unix)]
+fn ask_to_quit(pid: i32) {
+    unsafe {
+        libc::kill(pid, libc::SIGTERM);
+    }
+}
+
+#[cfg(windows)]
+fn ask_to_quit(pid: i32) {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+
+    unsafe {
+        let process = OpenProcess(PROCESS_TERMINATE, 0, pid as u32);
+        if !process.is_null() {
+            TerminateProcess(process, 0);
+            CloseHandle(process);
+        }
+    }
 }
 
 /// GROOVEKIT_PROJECT, else the project opened last, else the scratch project.
@@ -69,7 +125,7 @@ fn registrations() -> Vec<EngineInfo> {
     entries
         .flatten()
         .filter_map(|entry| serde_json::from_str::<EngineInfo>(&std::fs::read_to_string(entry.path()).ok()?).ok())
-        .filter(|info| unsafe { libc::kill(info.pid, 0) } == 0)
+        .filter(|info| process_running(info.pid))
         .collect()
 }
 
@@ -95,11 +151,12 @@ fn engine_executable() -> PathBuf {
         return PathBuf::from(path);
     }
 
-    let bundled = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("groovekit-engine")));
+    let name = if cfg!(windows) { "groovekit-engine.exe" } else { "groovekit-engine" };
+    let bundled = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(name)));
 
     match bundled {
         Some(path) if path.exists() => path,
-        _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/dev/engine/groovekit-engine"),
+        _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/dev/engine").join(name),
     }
 }
 
@@ -129,10 +186,18 @@ fn ensure_engine(state: &Engine) -> Result<String, String> {
     if !alive {
         std::fs::create_dir_all(&project).map_err(|e| e.to_string())?;
         let port = free_port().map_err(|e| e.to_string())?;
-        let child = Command::new(engine_executable())
-            .arg("serve")
-            .arg(&project)
-            .args(["--port", &port.to_string(), "--parent-pid", &std::process::id().to_string()])
+        let mut command = Command::new(engine_executable());
+        command.arg("serve").arg(&project).args(["--port", &port.to_string(), "--parent-pid", &std::process::id().to_string()]);
+
+        // The engine is a console program: without this, Windows opens a console window for it.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+
+        let child = command
             .spawn()
             .map_err(|e| format!("Couldn't start the engine: {e}"))?;
         *child_slot = Some(child);
@@ -163,9 +228,7 @@ fn restart_engine(state: tauri::State<'_, Arc<Engine>>) -> Result<(), String> {
     let pid = state.pid.lock().map_err(|e| e.to_string())?.take();
 
     if let Some(pid) = pid {
-        unsafe {
-            libc::kill(pid, libc::SIGTERM);
-        }
+        ask_to_quit(pid);
     }
 
     Ok(())
@@ -305,9 +368,7 @@ fn main() {
                 if let Some(mut child) = app.state::<Arc<Engine>>().child.lock().ok().and_then(|mut c| c.take()) {
                     // Asked to stop first, so it can put what the plugins with windows open sound
                     // like into the song; stopped outright if it takes longer than a few seconds.
-                    unsafe {
-                        libc::kill(child.id() as libc::pid_t, libc::SIGTERM);
-                    }
+                    ask_to_quit(child.id() as i32);
                     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
                     while std::time::Instant::now() < deadline {
                         if matches!(child.try_wait(), Ok(Some(_))) {
