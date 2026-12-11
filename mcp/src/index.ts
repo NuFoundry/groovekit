@@ -114,7 +114,9 @@ await server.connect(new StdioServerTransport());
 
 const shutdown = () => {
   engine.close();
-  engineProcess?.kill("SIGTERM");
+  // On Windows a kill gives the engine no chance to save what its open plugins hold: there it
+  // quits by itself once this process (its --parent-pid) is gone.
+  if (process.platform !== "win32") engineProcess?.kill("SIGTERM");
   process.exit(0);
 };
 

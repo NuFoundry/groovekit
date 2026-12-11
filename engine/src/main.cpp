@@ -234,6 +234,10 @@ Add --verbose to see engine log messages.
         const auto pid = gk::platform::processId();
         const auto registration = engineRegistry() / (std::to_string (pid) + ".json");
         const auto recents = gk::EngineContext::getAppDataFolder() / "recent.json";
+
+        // A client asks this engine to quit by creating this file: what a termination signal does
+        // where there is one, and the only way to ask where there isn't (Windows).
+        const auto quitRequest = engineRegistry() / (std::to_string (pid) + ".quit");
         const bool audio = ! args.get ("--no-audio");
 
         auto registerAs = [&] (const std::filesystem::path& project)
@@ -333,6 +337,7 @@ Add --verbose to see engine log messages.
 
         // From before engines registered one file each.
         std::error_code ec;
+        std::filesystem::remove (quitRequest, ec);   // an earlier process's, with this id
         std::filesystem::remove (gk::EngineContext::getAppDataFolder() / "engine.json", ec);
 
         // With --parent-pid (the MCP server passes its own), quit when that process is gone, so a
@@ -346,6 +351,9 @@ Add --verbose to see engine log messages.
             juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
 
             if (parentPid > 0 && ! gk::platform::isProcessRunning (parentPid))
+                break;
+
+            if (std::filesystem::exists (quitRequest, ec))
                 break;
         }
 
@@ -361,6 +369,7 @@ Add --verbose to see engine log messages.
         context.finishJobs (30000);
 
         std::filesystem::remove (registration, ec);
+        std::filesystem::remove (quitRequest, ec);
         return 0;
     }
 

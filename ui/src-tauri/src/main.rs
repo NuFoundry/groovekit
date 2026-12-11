@@ -80,8 +80,9 @@ fn process_running(pid: i32) -> bool {
     }
 }
 
-/// Asks a process to quit. An engine told so on a Mac puts what its open plugins sound like into
-/// the song first; Windows has no such signal for a process without a window, so it's stopped.
+/// Asks an engine to quit, which puts what its open plugins sound like into the song first: with
+/// a signal on a Mac, and on Windows, which has none for a process without a window, with the file
+/// a serving engine watches for beside its registration.
 #[cfg(unix)]
 fn ask_to_quit(pid: i32) {
     unsafe {
@@ -91,16 +92,7 @@ fn ask_to_quit(pid: i32) {
 
 #[cfg(windows)]
 fn ask_to_quit(pid: i32) {
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
-
-    unsafe {
-        let process = OpenProcess(PROCESS_TERMINATE, 0, pid as u32);
-        if !process.is_null() {
-            TerminateProcess(process, 0);
-            CloseHandle(process);
-        }
-    }
+    let _ = std::fs::write(app_data().join("engines").join(format!("{pid}.quit")), "");
 }
 
 /// GROOVEKIT_PROJECT, else the project opened last, else the scratch project.

@@ -119,7 +119,11 @@ export function enginePlugin(): Plugin {
           res.end(JSON.stringify({ error: String((e as Error).message) }));
         }
       });
-      server.httpServer?.on("close", () => child?.kill("SIGTERM"));
+      // (On Windows a kill gives the engine no chance to save what its open plugins hold: there it
+      // quits by itself once the dev server, its --parent-pid, is gone.)
+      server.httpServer?.on("close", () => {
+        if (process.platform !== "win32") child?.kill("SIGTERM");
+      });
     },
   };
 }
