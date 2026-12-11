@@ -38,7 +38,7 @@ export function toolSummary(input: unknown) {
   if (!input || typeof input !== "object") return "";
   const i = input as Record<string, unknown>;
   const value = i.label ?? i.query ?? i.action ?? i.path ?? i.category;
-  return typeof value === "string" ? value.replace(/^.*\//, "") : "";
+  return typeof value === "string" ? value.replace(/^.*[\\/]/, "") : "";
 }
 
 export type ToolItem = Extract<ChatItem, { kind: "tool" }>;

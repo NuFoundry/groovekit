@@ -2,6 +2,7 @@ import { Button } from "@/components/controls";
 import { cn } from "@/lib/cn";
 import { megabytes } from "./listening";
 import { downloadStarter, useStarter } from "./starter";
+import { shortHome } from "@/lib/paths";
 
 /** The one-time offer of the starter samples, and their progress coming in. Nothing once
     they're in the library. `brief` is the version for the empty library's message. */
@@ -23,7 +24,7 @@ export function StarterSamples({ brief = false }: { brief?: boolean }) {
       {!brief && (
         <span>
           {status.files} free drum machine sounds, one-shots and loops to start with, all public domain:
-          a one-time {megabytes(status.totalBytes)} download into {status.folder.replace(/^\/Users\/[^/]+/, "~")}.
+          a one-time {megabytes(status.totalBytes)} download into {shortHome(status.folder)}.
         </span>
       )}
       {status.error && <span className="text-rec">{status.error}</span>}

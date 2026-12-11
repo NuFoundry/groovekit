@@ -6,10 +6,11 @@ import { inDesktopApp } from "@/engine/client";
 import { isWelcomed, useTour } from "@/features/shell/Welcome";
 import { toast, useEngine } from "@/state/engine";
 import { createReferences, refreshReferences } from "./listening";
+import { shortHome } from "@/lib/paths";
 
 const ASKED = "groovekit.referencesAsked";
 
-const home = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");
+const home = shortHome;
 
 /** Asks once, on the first start, to create the folder for reference tracks, if it isn't there;
     after the welcome and its tour, when those are showing. */

@@ -1,5 +1,6 @@
 import type { AudioClip, Channel, Clip, Insert, Pattern, Project, SamplerLayer, StackInstrument, StackLayer } from "@groovekit/schema/project";
 import { fitSpeed } from "./fit";
+import { leafName } from "./paths";
 
 export const PPQ = 960;
 export const STEP = PPQ / 4; // a 16th
@@ -54,7 +55,7 @@ export function allClipIds(doc: Project) {
 }
 
 export function fileName(path: string) {
-  return path.split("/").pop() ?? path;
+  return leafName(path);
 }
 
 export function baseName(path: string) {

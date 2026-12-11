@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { pickFile } from "@/lib/files";
 import { call, useEngine } from "@/state/engine";
 import type { OpenWindow } from "@/state/windows";
+import { leafName } from "@/lib/paths";
 
 /** What master.match measures of a master. */
 interface Profile {
@@ -48,7 +49,7 @@ const LOUDNESS: [number | undefined, string][] = [[undefined, "As loud as the re
 // The last match stays while the app runs, so closing the window doesn't lose it.
 let last: { reference: Reference; result: Match } | undefined;
 
-const label = (r: Reference) => r.kind === "map" ? r.title : r.kind === "style" ? `${r.style} (the style's average)` : r.file.replace(/^.*\//, "");
+const label = (r: Reference) => r.kind === "map" ? r.title : r.kind === "style" ? `${r.style} (the style's average)` : leafName(r.file);
 
 /** Mastering like a reference without the agent: pick a reference track (or a style's average),
     match, then compare the song before and after with the reference at the same loudness. */

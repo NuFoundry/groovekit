@@ -6,6 +6,7 @@ import { formatDb, songEnd, ticksPerBar } from "@/lib/model";
 import { cn } from "@/lib/cn";
 import { call, listen, toast, useEngine } from "@/state/engine";
 import { setUi, useUi } from "@/state/ui";
+import { leafName, joinPath } from "@/lib/paths";
 
 type Range = "song" | "loop" | "bars";
 type Format = "wav" | "flac" | "mp3";
@@ -122,9 +123,9 @@ export function ExportDialog() {
 
     if (inDesktopApp) {
       const { save } = await import("@tauri-apps/plugin-dialog");
-      const name = (doc.name || project?.split("/").pop() || "Song").replace(/[/:]/g, "-");
+      const name = (doc.name || (project && leafName(project)) || "Song").replace(/[\\/:]/g, "-");
       const label = FORMATS.find((f) => f.value === s.format)!.label;
-      const picked = await save({ title: "Export", defaultPath: `${project ?? ""}/renders/${name}.${s.format}`, filters: [{ name: label, extensions: [s.format] }] });
+      const picked = await save({ title: "Export", defaultPath: joinPath(joinPath(project ?? "", "renders"), `${name}.${s.format}`), filters: [{ name: label, extensions: [s.format] }] });
       if (!picked) return;
       path = picked;
     }
@@ -143,7 +144,7 @@ export function ExportDialog() {
         ...(s.normalize ? { normalize: s.normalizeDb } : {}),
         ...(path ? { path } : {}),
       });
-      toast(`Exported ${r.path.split("/").pop()}${r.stems ? ` and ${r.stems.length} stems` : ""} · ${r.analysis.integratedLufs.toFixed(1)} LUFS, true peak ${formatDb(r.analysis.truePeakDb)} dB`);
+      toast(`Exported ${leafName(r.path)}${r.stems ? ` and ${r.stems.length} stems` : ""} · ${r.analysis.integratedLufs.toFixed(1)} LUFS, true peak ${formatDb(r.analysis.truePeakDb)} dB`);
       setUi({ exportOpen: false });
     } finally {
       setBusy(false);

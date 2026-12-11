@@ -4,6 +4,7 @@ import { Button } from "@/components/controls";
 import { Dialog } from "@/components/dialog";
 import { inDesktopApp } from "@/engine/client";
 import { call, hasUnsavedChanges, useEngine } from "@/state/engine";
+import { leafName } from "@/lib/paths";
 
 type Reason = "quit" | "open";
 
@@ -54,7 +55,7 @@ export function useQuitGuard() {
 
 export function SaveChangesDialog() {
   const { reason, answer } = useAsking();
-  const name = useEngine((s) => s.doc?.name || s.project?.split("/").pop() || "Untitled");
+  const name = useEngine((s) => s.doc?.name || (s.project && leafName(s.project)) || "Untitled");
 
   return (
     <Dialog open={!!answer} onOpenChange={(open) => !open && answer?.("cancel")} title={`Save changes to “${name}”?`} className="w-[400px]">
