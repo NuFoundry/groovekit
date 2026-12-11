@@ -106,7 +106,7 @@ jobs:
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw "No Visual Studio with the C++ tools" }
-          $keep = '^(Path|INCLUDE|LIB|LIBPATH|VCINSTALLDIR|VCToolsInstallDir|VCToolsVersion|VSINSTALLDIR|WindowsSdkDir|WindowsSDKVersion|WindowsSdkBinPath|WindowsLibPath|UCRTVersion|UniversalCRTSdkDir|VSCMD_ARG_TGT_ARCH|VSCMD_ARG_HOST_ARCH)='
+          $keep = '^(Path|INCLUDE|LIB|LIBPATH|VCINSTALLDIR|VCToolsInstallDir|VCToolsVersion|VCToolsRedistDir|VSINSTALLDIR|WindowsSdkDir|WindowsSDKVersion|WindowsSdkBinPath|WindowsLibPath|UCRTVersion|UniversalCRTSdkDir|VSCMD_ARG_TGT_ARCH|VSCMD_ARG_HOST_ARCH)='
           cmd /c "call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | Where-Object { $_ -match $keep } | Add-Content -Path $env:GITHUB_ENV -Encoding utf8
           if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
 
@@ -116,7 +116,8 @@ jobs:
 
       - name: Build
         id: build
-        run: cmake --build --preset release
+        # Past the first error, so one run shows every file that doesn't compile.
+        run: cmake --build --preset release -- -k 0
 
       - name: Test
         run: ctest --test-dir build/release --output-on-failure
