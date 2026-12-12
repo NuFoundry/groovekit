@@ -1,0 +1,40 @@
+# Version updates once a month, one pull request per ecosystem for minor and patch updates and one
+# for major ones. New releases wait a week first, so a bad or hijacked release is usually pulled
+# before it gets here. Security updates (when switched on in the repository's settings) don't wait for this.
+# Keep tauri (cargo) and @tauri-apps/api (npm) on the same minor version when merging.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+
+  - package-ecosystem: cargo
+    directory: /ui/src-tauri
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+      cargo-major:
+        update-types: [major]
