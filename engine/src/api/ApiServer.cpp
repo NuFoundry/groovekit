@@ -1,5 +1,6 @@
 #include "ApiServer.h"
 
+#include <ixwebsocket/IXNetSystem.h>
 #include <ixwebsocket/IXWebSocketServer.h>
 #include <juce_events/juce_events.h>
 
@@ -8,6 +9,13 @@ namespace gk
 
 struct ApiServer::Impl
 {
+    /** Windows hands out sockets only between these two calls; elsewhere they do nothing. */
+    struct Network
+    {
+        Network()   { ix::initNetSystem(); }
+        ~Network()  { ix::uninitNetSystem(); }
+    };
+
     Impl (ApiHandler& h, int port)
         : handler (&h), server (port, "127.0.0.1")
     {
@@ -94,6 +102,7 @@ struct ApiServer::Impl
         }
     }
 
+    Network network;   // before the server, and gone after it
     ApiHandler* handler;
     ix::WebSocketServer server;
     std::map<std::string, ApiHandler::Client> clients; // message thread only
