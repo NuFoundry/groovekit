@@ -1,18 +1,55 @@
 name: CI
 
+# Pull requests get the quick checks: schema, MCP and UI, the engine's optimised build and tests on
+# macOS, and the Windows build and tests. Pushes to main (and a manual run) add the engine with
+# sanitizers, which takes about an hour, and the Windows installer. Changes to the website, the docs
+# or the repository's own text don't run this; the website has its own workflow (pages.yml).
+#
+# Compiler caches (ccache) are saved by runs on main only; pull requests restore main's newest and
+# never write their own, so a pull request can't change what main builds with.
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "web/**"
+      - "docs/**"
+      - ".claude/**"
+      - "*.md"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+      - ".github/dependabot.yml"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/release.yml"
   pull_request:
+    paths-ignore:
+      - "web/**"
+      - "docs/**"
+      - ".claude/**"
+      - "*.md"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+      - ".github/dependabot.yml"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its running checks; runs on main are never cancelled midway
+# (a newer push waits for the running one, and replaces any run still waiting).
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   schema:
     name: Schema, MCP and UI
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -26,12 +63,13 @@ jobs:
       - run: pnpm test
       - name: UI builds
         run: pnpm --filter @groovekit/ui build
-      - name: Website builds
-        run: pnpm --filter web typecheck && pnpm --filter web build
 
   engine:
-    name: Engine (ASan + UBSan)
+    name: Engine (macOS)
     runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
       - uses: actions/checkout@v4
 
@@ -44,9 +82,87 @@ jobs:
       - name: Install tools
         run: brew install ninja ccache
 
-      - uses: actions/cache@v4
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
         with:
-          path: ~/Library/Caches/ccache
+          path: .ccache
+          key: ccache-macos-release-${{ github.sha }}
+          restore-keys: ccache-macos-release-
+
+      # The optimised build the app ships, with the tests.
+      - name: Configure
+        run: >
+          cmake --preset release -DGK_BUILD_TESTS=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache
+          -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build --preset release
+
+      # On main: drop what this build didn't use, so the cache follows the code, and save it.
+      - name: Compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then ccache --evict-older-than 21600s; fi
+          ccache --show-stats
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          path: .ccache
+          key: ccache-macos-release-${{ github.sha }}
+
+      - name: Test
+        run: ctest --test-dir build/release --output-on-failure
+        env:
+          TMPDIR: ${{ runner.temp }}
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: MCP tests against the engine
+        run: pnpm --filter @groovekit/mcp test
+        env:
+          GROOVEKIT_ENGINE: ${{ github.workspace }}/build/release/engine/groovekit-engine
+
+      - name: Upload renders on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renders
+          path: ${{ runner.temp }}/groovekit-tests-*
+          if-no-files-found: ignore
+
+  engine-asan:
+    name: Engine (ASan + UBSan)
+    # About an hour on a cold cache: on main and when run by hand, not on every pull request push.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out submodules
+        run: |
+          # JUCE is referenced over SSH inside Tracktion's .gitmodules
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --recursive --depth 1
+
+      - name: Install tools
+        run: brew install ninja ccache
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
           key: ccache-asan-${{ github.sha }}
           restore-keys: ccache-asan-
 
@@ -60,6 +176,18 @@ jobs:
 
       - name: Build
         run: cmake --build --preset asan
+
+      - name: Compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then ccache --evict-older-than 21600s; fi
+          ccache --show-stats
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          path: .ccache
+          key: ccache-asan-${{ github.sha }}
 
       - name: Test
         run: ctest --preset asan
@@ -82,7 +210,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: renders
+          name: renders-asan
           path: ${{ runner.temp }}/groovekit-tests-*
           if-no-files-found: ignore
 
@@ -90,6 +218,8 @@ jobs:
     name: Windows (engine, tests, installer)
     runs-on: windows-2025
     timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
     steps:
       - uses: actions/checkout@v4
 
@@ -99,6 +229,17 @@ jobs:
           # JUCE is referenced over SSH inside Tracktion's .gitmodules
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git submodule update --init --recursive --depth 1
+
+      # ccache from its GitHub release, checked against the archive's SHA-256.
+      - name: Install ccache
+        run: |
+          $version = "4.14.4"
+          $sha256 = "e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e"
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$version/ccache-$version-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sha256) { throw "ccache's archive doesn't match its checksum" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\ccache-$version-windows-x86_64" | Add-Content -Path $env:GITHUB_PATH -Encoding utf8
 
       # The compiler's environment (what the "x64 Native Tools" prompt sets), for the steps below.
       - name: Set up MSVC
@@ -110,14 +251,36 @@ jobs:
           cmd /c "call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | Where-Object { $_ -match $keep } | Add-Content -Path $env:GITHUB_ENV -Encoding utf8
           if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
 
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-windows-release-${{ github.sha }}
+          restore-keys: ccache-windows-release-
+
       # One optimised build serves the tests and the installer.
       - name: Configure
-        run: cmake --preset release -DGK_BUILD_TESTS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+        run: >
+          cmake --preset release -DGK_BUILD_TESTS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
         id: build
         # Past the first error, so one run shows every file that doesn't compile.
         run: cmake --build --preset release -- -k 0
+
+      - name: Compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then ccache --evict-older-than 21600s; fi
+          ccache --show-stats
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          path: .ccache
+          key: ccache-windows-release-${{ github.sha }}
 
       - name: Test
         run: ctest --test-dir build/release --output-on-failure
@@ -143,20 +306,22 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
 
+      # The installer (the app's Rust shell and its bundle) on main and when run by hand.
       - uses: dtolnay/rust-toolchain@stable
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
       - uses: Swatinem/rust-cache@v2
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
         with:
           workspaces: ui/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build the installer
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
         working-directory: ui
         run: pnpm exec tauri build --bundles nsis
 
       - name: Upload the installer
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v4
         with:
           name: GrooveKit-Windows
