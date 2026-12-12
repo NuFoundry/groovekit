@@ -95,7 +95,7 @@ TEST_CASE ("The API renders and analyses")
 
     h.call ("execute", { { "commands", Json::array ({
         Json::parse (R"({ "type": "addChannel", "channel": { "id": "b", "instrument": { "type": "sampler", "layers": [
-                         { "id": "l", "pitchTracking": false, "sample": ")" + beep + R"(" } ] } } })"),
+                         { "id": "l", "pitchTracking": false, "sample": ")" + test::inJson (beep) + R"(" } ] } } })"),
         Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [ { "channel": "b", "start": 0, "length": 240, "velocity": 127 } ] } })"),
         Json::parse (R"({ "type": "addClip", "clip": { "type": "pattern", "id": "c", "row": 0, "start": 0, "length": 960, "pattern": "p" } })"),
     }) } });
@@ -291,7 +291,7 @@ TEST_CASE ("Mix analysis finds sources that mask each other")
     auto layer = [] (const char* id, const char* sample, bool pitched)
     {
         return Json::parse (std::string (R"({ "type": "addChannel", "channel": { "id": ")") + id + R"(", "instrument": { "type": "sampler", "layers": [
-            { "id": "l", "pitchTracking": )" + (pitched ? "true" : "false") + R"(, "rootKey": 45, "sample": ")" + test::fixture (sample).string() + R"(" } ] } } })");
+            { "id": "l", "pitchTracking": )" + (pitched ? "true" : "false") + R"(, "rootKey": 45, "sample": ")" + test::inJson (test::fixture (sample).string()) + R"(" } ] } } })");
     };
 
     h.call ("execute", { { "commands", Json::array ({
@@ -325,7 +325,7 @@ TEST_CASE ("Mastering reaches a target loudness with the limiter")
 
     h.call ("execute", { { "commands", Json::array ({
         Json::parse (R"({ "type": "addChannel", "channel": { "id": "b", "instrument": { "type": "sampler", "layers": [
-                         { "id": "l", "sample": ")" + bass + R"(", "rootKey": 45 } ] } } })"),
+                         { "id": "l", "sample": ")" + test::inJson (bass) + R"(", "rootKey": 45 } ] } } })"),
         Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [ { "channel": "b", "start": 0, "length": 960, "key": 45 },
                          { "channel": "b", "start": 1920, "length": 960, "key": 48 } ] } })"),
         Json::parse (R"({ "type": "addClip", "clip": { "type": "pattern", "id": "c", "row": 0, "start": 0, "length": 15360, "pattern": "p" } })"),
@@ -355,9 +355,9 @@ TEST_CASE ("Mastering converges on quiet material and keeps true peak under the 
     // Quiet, like raw Digitakt takes: everything 24 dB down.
     h.call ("execute", { { "commands", Json::array ({
         Json::parse (R"({ "type": "addChannel", "channel": { "id": "k", "volumeDb": -24, "instrument": { "type": "sampler", "layers": [
-                         { "id": "l", "sample": ")" + kick + R"(", "pitchTracking": false } ] } } })"),
+                         { "id": "l", "sample": ")" + test::inJson (kick) + R"(", "pitchTracking": false } ] } } })"),
         Json::parse (R"({ "type": "addChannel", "channel": { "id": "b", "volumeDb": -24, "instrument": { "type": "sampler", "layers": [
-                         { "id": "l", "sample": ")" + bass + R"(", "rootKey": 45, "mode": "gate" } ] } } })"),
+                         { "id": "l", "sample": ")" + test::inJson (bass) + R"(", "rootKey": 45, "mode": "gate" } ] } } })"),
         Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [
                          { "channel": "k", "start": 0, "length": 240 }, { "channel": "k", "start": 960, "length": 240 },
                          { "channel": "k", "start": 1920, "length": 240 }, { "channel": "k", "start": 2880, "length": 240 },
@@ -385,9 +385,9 @@ TEST_CASE ("Mastering like a reference closes the gap in loudness and tone, as o
 
     h.call ("execute", { { "commands", Json::array ({
         Json::parse (R"({ "type": "addChannel", "channel": { "id": "k", "volumeDb": -12, "instrument": { "type": "sampler", "layers": [
-                         { "id": "l", "sample": ")" + kick + R"(", "pitchTracking": false } ] } } })"),
+                         { "id": "l", "sample": ")" + test::inJson (kick) + R"(", "pitchTracking": false } ] } } })"),
         Json::parse (R"({ "type": "addChannel", "channel": { "id": "b", "volumeDb": -12, "instrument": { "type": "sampler", "layers": [
-                         { "id": "l", "sample": ")" + bass + R"(", "rootKey": 45, "mode": "gate" } ] } } })"),
+                         { "id": "l", "sample": ")" + test::inJson (bass) + R"(", "rootKey": 45, "mode": "gate" } ] } } })"),
         Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [
                          { "channel": "k", "start": 0, "length": 240 }, { "channel": "k", "start": 960, "length": 240 },
                          { "channel": "k", "start": 1920, "length": 240 }, { "channel": "k", "start": 2880, "length": 240 },
@@ -557,7 +557,7 @@ TEST_CASE ("Files are imported and collected into the project")
     model::Reader r;
     model::Command c;
     readValue (r, Json::parse (R"({ "type": "addChannel", "channel": { "id": "k", "instrument": { "type": "sampler", "layers": [
-                  { "id": "l", "sample": ")" + test::fixture ("kick.wav").string() + R"(" } ] } } })"), c);
+                  { "id": "l", "sample": ")" + test::inJson (test::fixture ("kick.wav").string()) + R"(" } ] } } })"), c);
     session->execute ({ c });
 
     auto collected = call ("project.collectSamples", Json::object())["result"];
@@ -575,7 +575,7 @@ TEST_CASE ("Renders take a format and can include stems")
     for (auto json : {
              Json::parse (R"({ "type": "addInsert", "insert": { "id": "drums" } })"),
              Json::parse (R"({ "type": "addChannel", "channel": { "id": "b", "insert": "drums", "instrument": { "type": "sampler", "layers": [
-                              { "id": "l", "pitchTracking": false, "sample": ")" + test::fixture ("beep.wav").string() + R"(" } ] } } })"),
+                              { "id": "l", "pitchTracking": false, "sample": ")" + test::inJson (test::fixture ("beep.wav").string()) + R"(" } ] } } })"),
              Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [ { "channel": "b", "start": 0, "length": 240 } ] } })"),
              Json::parse (R"({ "type": "addClip", "clip": { "type": "pattern", "id": "c", "row": 0, "start": 0, "length": 960, "pattern": "p" } })") })
     {
@@ -861,7 +861,7 @@ TEST_CASE ("Requests that render are answered later and don't hold up the others
 {
     Harness h;
     h.call ("execute", Json::parse (R"({ "commands": [
-        { "type": "addChannel", "channel": { "id": "beep", "instrument": { "type": "sampler", "layers": [ { "id": "l", "sample": ")" + test::fixture ("beep.wav").string() + R"(" } ] } } },
+        { "type": "addChannel", "channel": { "id": "beep", "instrument": { "type": "sampler", "layers": [ { "id": "l", "sample": ")" + test::inJson (test::fixture ("beep.wav").string()) + R"(" } ] } } },
         { "type": "addPattern", "pattern": { "id": "p", "notes": [ { "channel": "beep", "start": 0, "length": 240 } ] } },
         { "type": "addClip", "clip": { "type": "pattern", "id": "c", "row": 0, "start": 0, "length": 30720, "pattern": "p" } } ] })"));
 

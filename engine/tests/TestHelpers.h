@@ -27,6 +27,14 @@ inline std::filesystem::path fixture (const std::string& name)
     return repoRoot() / "tests" / "fixtures" / "samples" / name;
 }
 
+/** Text (a path, mostly) as it goes between the quotes of a string in JSON written out by hand:
+    a Windows path's backslashes are escaped there. */
+inline std::string inJson (const std::string& text)
+{
+    const auto quoted = model::Json (text).dump();
+    return quoted.substr (1, quoted.size() - 2);
+}
+
 /** A per-process scratch folder for rendered files. */
 inline std::filesystem::path tempDir()
 {

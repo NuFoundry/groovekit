@@ -872,7 +872,7 @@ TEST_CASE ("Kicks like a reference's are found, auditioned, put to the user and 
 
     for (auto json : {
              Json::parse (R"({ "type": "addChannel", "channel": { "id": "kick", "instrument": { "type": "sampler", "layers": [
-                               { "id": "l", "pitchTracking": false, "sample": ")" + deep + R"(" } ] } } })"),
+                               { "id": "l", "pitchTracking": false, "sample": ")" + test::inJson (deep) + R"(" } ] } } })"),
              Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [
                                { "channel": "kick", "start": 0, "length": 240, "velocity": 127 }, { "channel": "kick", "start": 960, "length": 240, "velocity": 127 },
                                { "channel": "kick", "start": 1920, "length": 240, "velocity": 127 }, { "channel": "kick", "start": 2880, "length": 240, "velocity": 127 } ] } })"),
