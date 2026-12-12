@@ -660,8 +660,8 @@ TEST_CASE ("A heard track's stems are kept beside its map, matched against witho
     // A lane, worked out from them and kept in the cache.
     {
         const auto saved = std::getenv ("GROOVEKIT_CACHE_DIR") ? std::optional<std::string> (std::getenv ("GROOVEKIT_CACHE_DIR")) : std::nullopt;
-        setenv ("GROOVEKIT_CACHE_DIR", (dir / "cache").c_str(), 1);
-        struct Restore { std::optional<std::string> value; ~Restore() { if (value) setenv ("GROOVEKIT_CACHE_DIR", value->c_str(), 1); else unsetenv ("GROOVEKIT_CACHE_DIR"); } } restore { saved };
+        { const auto cache = (dir / "cache").string(); gk::platform::setEnvironment ("GROOVEKIT_CACHE_DIR", &cache); }
+        struct Restore { std::optional<std::string> value; ~Restore() { gk::platform::setEnvironment ("GROOVEKIT_CACHE_DIR", value ? &*value : nullptr); } } restore { saved };
 
         Session session (Session::createEmptyProject());
         ApiHandler handler (session, test::getEngineContext(), &library, nullptr, nullptr, &listening);
@@ -872,7 +872,7 @@ TEST_CASE ("Kicks like a reference's are found, auditioned, put to the user and 
 
     for (auto json : {
              Json::parse (R"({ "type": "addChannel", "channel": { "id": "kick", "instrument": { "type": "sampler", "layers": [
-                               { "id": "l", "pitchTracking": false, "sample": ")" + deep + R"(" } ] } } })"),
+                               { "id": "l", "pitchTracking": false, "sample": ")" + test::inJson (deep) + R"(" } ] } } })"),
              Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [
                                { "channel": "kick", "start": 0, "length": 240, "velocity": 127 }, { "channel": "kick", "start": 960, "length": 240, "velocity": 127 },
                                { "channel": "kick", "start": 1920, "length": 240, "velocity": 127 }, { "channel": "kick", "start": 2880, "length": 240, "velocity": 127 } ] } })"),

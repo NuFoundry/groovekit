@@ -10,6 +10,7 @@ import { setUi, useUi } from "@/state/ui";
 import { startTour } from "@/features/shell/Welcome";
 import { setSuggestionsEnabled, useSuggestions } from "@/features/suggestions/suggestions";
 import { ChevronDown } from "lucide-react";
+import { shortHome } from "@/lib/paths";
 
 interface AudioDevices {
   types: { type: string; outputs: string[]; inputs: string[] }[];
@@ -185,7 +186,7 @@ interface LibraryStatus {
   progress?: { running: boolean; filesFound: number; analysed: number; unchanged: number; samples: number };
 }
 
-const home = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");
+const home = shortHome;
 
 function LibrarySettings() {
   const connected = useEngine((s) => s.status === "connected");

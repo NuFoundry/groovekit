@@ -166,9 +166,14 @@ std::filesystem::path EngineContext::getAppDataFolder()
     if (auto env = std::getenv ("GROOVEKIT_APP_DATA"))
         return env;
 
-    // JUCE's userApplicationDataDirectory is ~/Library on macOS.
+    // JUCE's userApplicationDataDirectory is ~/Library on macOS, and the roaming AppData folder
+    // (%APPDATA%) on Windows. The app's shell, the dev server and the MCP server look in the same place.
     auto library = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+   #if JUCE_MAC
     return std::filesystem::path (library.getFullPathName().toStdString()) / "Application Support" / "GrooveKit";
+   #else
+    return std::filesystem::path (library.getFullPathName().toStdString()) / "GrooveKit";
+   #endif
 }
 
 tracktion::Engine& EngineContext::getEngine()

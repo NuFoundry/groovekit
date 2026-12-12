@@ -26,6 +26,9 @@ namespace
     /** Index keys are canonical, so /var/... and /private/var/... are the same file. This takes
         a few system calls per path component, so it's for paths users give; a scan derives keys
         from the folders, which are canonical already. */
+    /** What separates a folder from what's in it, in a path as the entries are keyed by. */
+    const std::string separator (1, static_cast<char> (fs::path::preferred_separator));
+
     std::string key (const fs::path& p)
     {
         return fs::weakly_canonical (fs::absolute (p)).string();
@@ -240,7 +243,7 @@ void SampleLibrary::removeFolder (const fs::path& folder)
         folders.erase (std::remove (folders.begin(), folders.end(), fs::path (absolute)), folders.end());
 
         for (auto it = entries.begin(); it != entries.end();)
-            it = it->first.starts_with (absolute + "/") ? entries.erase (it) : std::next (it);
+            it = it->first.starts_with (absolute + separator) ? entries.erase (it) : std::next (it);
     }
 
     save();
@@ -524,24 +527,24 @@ SampleLibrary::Listing SampleLibrary::list (const std::filesystem::path& folder)
     if (folder.empty())
     {
         for (auto& f : folders)
-            listing.folders.push_back ({ f, countBelow (f.string() + "/") });
+            listing.folders.push_back ({ f, countBelow (f.string() + separator) });
 
         return listing;
     }
 
     auto dir = folder.lexically_normal().string();
 
-    while (dir.size() > 1 && dir.ends_with ("/"))
+    while (dir.size() > 1 && dir.ends_with (separator))
         dir.pop_back();
 
-    const auto prefix = dir + "/";
+    const auto prefix = dir + separator;
     std::map<std::string, size_t, std::less<>> subfolders;
 
     for (auto it = entries.lower_bound (prefix); it != entries.end() && it->first.starts_with (prefix); ++it)
     {
         const auto rest = std::string_view (it->first).substr (prefix.size());
 
-        if (const auto slash = rest.find ('/'); slash != std::string_view::npos)
+        if (const auto slash = rest.find (separator); slash != std::string_view::npos)
         {
             const auto name = rest.substr (0, slash);
 
@@ -632,13 +635,13 @@ std::vector<SampleEntry> SampleLibrary::search (const SampleQuery& q) const
     std::vector<std::string> roots;
 
     for (auto& folder : folders)
-        roots.push_back (folder.string() + "/");
+        roots.push_back (folder.string() + separator);
 
     auto packOf = [&roots] (const std::string& path)
     {
         for (auto& root : roots)
             if (path.starts_with (root))
-                return path.substr (root.size(), path.find ('/', root.size()) - root.size());
+                return path.substr (root.size(), path.find (separator, root.size()) - root.size());
 
         return std::string();
     };

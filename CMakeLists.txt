@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(groovekit VERSION 0.1.0 LANGUAGES C CXX OBJC OBJCXX)
+project(groovekit VERSION 0.1.0 LANGUAGES C CXX)
+
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,6 +13,24 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(GK_SANITIZERS "Build everything with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(GK_BUILD_TESTS "Build the test suite" ON)
+
+if(MSVC)
+    # Sources are UTF-8, and the larger files need more sections than an object file has by default.
+    add_compile_options(/utf-8 /bigobj)
+endif()
+
+# Warnings for GrooveKit's own sources (not JUCE's), and none for third-party ones, per compiler.
+if(MSVC)
+    set(GK_WARNING_OPTIONS "/W4")
+    set(GK_NO_WARNING_OPTIONS "/w")
+else()
+    set(GK_WARNING_OPTIONS "-Wall;-Wextra;-Wshadow;-Wfloat-equal")
+    set(GK_NO_WARNING_OPTIONS "-w")
+endif()
+
+if(GK_SANITIZERS AND MSVC)
+    message(FATAL_ERROR "GK_SANITIZERS is for Clang (the asan preset on macOS)")
+endif()
 
 if(GK_SANITIZERS)
     # Applied globally so JUCE and Tracktion are instrumented too.
@@ -60,27 +82,42 @@ target_include_directories(mp3lame PUBLIC "${lame_SOURCE_DIR}/include"
     PRIVATE "${lame_SOURCE_DIR}/libmp3lame" "${CMAKE_CURRENT_SOURCE_DIR}/engine/third_party/lame")
 target_compile_definitions(mp3lame PRIVATE HAVE_CONFIG_H)
 # Its own code, not GrooveKit's: no warnings, and no sanitizers (the ASan build checks ours).
-target_compile_options(mp3lame PRIVATE -w -fno-sanitize=all)
+if(MSVC)
+    target_compile_options(mp3lame PRIVATE /w)
+else()
+    target_compile_options(mp3lame PRIVATE -w -fno-sanitize=all)
+endif()
 
-# Speech to text for the agent's voice messages, on this Mac (MIT), with Metal.
+# Speech to text for the agent's voice messages, on this computer (MIT), with Metal on a Mac.
 FetchContent_Declare(whisper
     GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
-    GIT_TAG v1.9.5
+    GIT_TAG v1.9.6
     GIT_SHALLOW TRUE)
 set(BUILD_SHARED_LIBS OFF CACHE INTERNAL "")
 set(WHISPER_BUILD_TESTS OFF CACHE INTERNAL "")
 set(WHISPER_BUILD_EXAMPLES OFF CACHE INTERNAL "")
 set(WHISPER_BUILD_SERVER OFF CACHE INTERNAL "")
-set(GGML_METAL ON CACHE INTERNAL "")
-set(GGML_METAL_EMBED_LIBRARY ON CACHE INTERNAL "")
+if(APPLE)
+    set(GGML_METAL ON CACHE INTERNAL "")
+    set(GGML_METAL_EMBED_LIBRARY ON CACHE INTERNAL "")
+else()
+    # Its own threads, as on a Mac, rather than OpenMP's run-time library to ship.
+    set(GGML_OPENMP OFF CACHE INTERNAL "")
+endif()
 set(GGML_NATIVE OFF CACHE INTERNAL "")
 FetchContent_MakeAvailable(whisper)
 
 # ONNX Runtime's headers (MIT). The library itself is downloaded with the listening models and
 # loaded at run time; this package's copy serves the tests.
-FetchContent_Declare(onnxruntime
-    URL https://github.com/microsoft/onnxruntime/releases/download/v1.31.1/onnxruntime-osx-arm64-1.31.1.tgz
-    URL_HASH SHA256=2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f)
+if(WIN32)
+    FetchContent_Declare(onnxruntime
+        URL https://github.com/microsoft/onnxruntime/releases/download/v1.31.1/onnxruntime-win-x64-1.31.1.zip
+        URL_HASH SHA256=5869e26bb25314375f2d5ef1877e3ea06b1543d6c710e6e4a1ec2f7177ab4b2c)
+else()
+    FetchContent_Declare(onnxruntime
+        URL https://github.com/microsoft/onnxruntime/releases/download/v1.31.1/onnxruntime-osx-arm64-1.31.1.tgz
+        URL_HASH SHA256=2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f)
+endif()
 FetchContent_MakeAvailable(onnxruntime)
 
 set(TRACKTION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/external/tracktion_engine")
@@ -105,7 +142,8 @@ function(gk_optimise_third_party)
     endforeach()
     foreach(source IN LISTS sources)
         set_source_files_properties("${source}" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        # (Not with MSVC, whose Debug run-time checks don't go with optimisation.)
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT MSVC)
             get_source_file_property(options "${source}" COMPILE_OPTIONS)
             if(NOT options)
                 set(options "")
@@ -119,7 +157,7 @@ endfunction()
 if(GK_BUILD_TESTS)
     FetchContent_Declare(Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG v3.16.0
+        GIT_TAG v3.16.1
         GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(Catch2)
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
@@ -128,6 +166,22 @@ endif()
 
 # GrooveKit's own plugins, collected in one folder for the engine and the app's packaging.
 set(GK_PLUGINS_DIR "${CMAKE_BINARY_DIR}/plugins/all")
+
+# Copies a built VST3 there, whole: a bundle on macOS, and elsewhere the folder laid out like one
+# (<name>.vst3/Contents/<architecture>/<name>.vst3).
+function(gk_collect_plugin target product)
+    if(APPLE)
+        set(bundle "$<TARGET_BUNDLE_DIR:${target}>")
+    else()
+        set(bundle "$<TARGET_FILE_DIR:${target}>/../..")
+    endif()
+
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${GK_PLUGINS_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${GK_PLUGINS_DIR}/${product}.vst3"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${bundle}" "${GK_PLUGINS_DIR}/${product}.vst3"
+        COMMENT "Collecting ${product}.vst3")
+endfunction()
 add_subdirectory(plugins/common)
 add_subdirectory(plugins/triad)
 add_subdirectory(plugins/quartet)

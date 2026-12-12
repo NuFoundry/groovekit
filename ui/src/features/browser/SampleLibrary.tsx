@@ -7,6 +7,7 @@ import { pickFolder } from "@/lib/files";
 import { call, engine, useEngine } from "@/state/engine";
 import { downloadModels, megabytes, type ListeningStatus } from "./listening";
 import { StarterSamples } from "./StarterSamples";
+import { homeOf, shortHome } from "@/lib/paths";
 
 /** The sample library: its folders, and where GrooveKit is with them: finding the files, then
     (once its listening models are here, a one-time download) hearing each one, so the agent and
@@ -45,7 +46,7 @@ export function SampleLibrary({ status }: { status?: ListeningStatus }) {
       {folders.length > 0 && <StarterSamples />}
       {folders.map((f) => (
         <div key={f} className="group flex items-center gap-1" title={f}>
-          <span className="min-w-0 flex-1 truncate">{f.replace(/^\/Users\/[^/]+/, "~")}</span>
+          <span className="min-w-0 flex-1 truncate">{shortHome(f)}</span>
           <button type="button" className="text-faint opacity-0 group-hover:opacity-100 hover:text-rec" title="Remove folder"
             onClick={() => void call("library.removeFolder", { path: f }).then(refresh)}><X size={10} /></button>
         </div>
@@ -55,7 +56,7 @@ export function SampleLibrary({ status }: { status?: ListeningStatus }) {
           e.preventDefault();
           const path = new FormData(e.currentTarget).get("path") as string;
           setAdding(false);
-          if (path.trim()) void call("library.addFolder", { path: path.trim().replace(/^~/, folders[0]?.match(/^\/Users\/[^/]+/)?.[0] ?? "~") }).then(refresh);
+          if (path.trim()) void call("library.addFolder", { path: path.trim().replace(/^~/, homeOf(folders[0]) ?? "~") }).then(refresh);
         }}>
           <input autoFocus name="path" placeholder="/Users/you/Samples" onKeyDown={(e) => e.stopPropagation()}
             className="h-6 min-w-0 flex-1 rounded-[3px] bg-bg px-1.5 text-xs text-fg outline-none ring-1 ring-accent" />

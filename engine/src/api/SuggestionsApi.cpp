@@ -455,7 +455,7 @@ void ApiHandler::startSuggestions()
 
         steps->pooled ([listening = listening, specs, style = profile->name, tempo = project.tempo, songKey, used, parts, found, length]
         {
-            for (auto& spec : specs)
+            for (const auto& spec : specs)
             {
                 auto find = [&] (bool strict)
                 {

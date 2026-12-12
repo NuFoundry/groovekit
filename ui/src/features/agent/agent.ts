@@ -10,6 +10,7 @@ import { guideForAgent } from "./guides";
 import { notesForAgent } from "./notes";
 import { suggestionsForAgent } from "@/features/suggestions/suggestions";
 import { createTools, instructions, type AgentTool } from "./tools";
+import { leafName } from "@/lib/paths";
 
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "groovekit.anthropicApiKey";
@@ -115,7 +116,7 @@ export async function refreshChats() {
   useChats.setState({ chats: r.chats });
 }
 
-const projectName = (project: string) => useEngine.getState().doc?.name || project.split("/").filter(Boolean).at(-1) || project;
+const projectName = (project: string) => useEngine.getState().doc?.name || leafName(project);
 
 async function save() {
   const { chatId, title, created, project, items, history } = useAgent.getState();
@@ -148,7 +149,7 @@ async function migrateStoredChats() {
         const project = key.slice(prefix.length);
         const first = items.find((i) => i.kind === "user");
         await uiEngine.call("chats.save", {
-          chat: { id: newId(), title: titleOf(first?.text ?? ""), project, projectName: project.split("/").filter(Boolean).at(-1) ?? project, items, history: saved.history ?? [] },
+          chat: { id: newId(), title: titleOf(first?.text ?? ""), project, projectName: leafName(project), items, history: saved.history ?? [] },
         });
       }
       localStorage.removeItem(key);

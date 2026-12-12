@@ -7,6 +7,7 @@ import { pickFolder } from "@/lib/files";
 import { call, engine, toast, useEngine } from "@/state/engine";
 import { setUi, useUi } from "@/state/ui";
 import { confirmUnsaved } from "./SaveChanges";
+import { leafName, joinPath, parentFolder, shortHome } from "@/lib/paths";
 
 export interface RecentProject {
   path: string;
@@ -32,7 +33,7 @@ export async function openProject(path: string) {
 export async function saveProject() {
   await call("project.save");
   const project = useEngine.getState().project;
-  toast(project ? `Saved · ${project.replace(/^\/Users\/[^/]+/, "~")}` : "Saved");
+  toast(project ? `Saved · ${shortHome(project)}` : "Saved");
 }
 
 
@@ -43,12 +44,8 @@ export async function browseForProject() {
     return;
   }
   const project = useEngine.getState().project;
-  const path = await pickFolder("Open project", project && parentOf(project));
+  const path = await pickFolder("Open project", project && parentFolder(project));
   if (path) await openProject(path);
-}
-
-function parentOf(path: string) {
-  return path.replace(/\/[^/]+\/?$/, "") || "/";
 }
 
 function timeAgo(ms: number) {
@@ -76,8 +73,8 @@ export function ProjectDialog() {
 function NewProject({ saveAs = false }: { saveAs?: boolean }) {
   const project = useEngine((s) => s.project);
   const songName = useEngine((s) => s.doc?.name);
-  const [name, setName] = useState(saveAs ? `${songName || project?.split("/").pop() || "Untitled"} copy` : "Untitled");
-  const [location, setLocation] = useState(project ? parentOf(project) : "");
+  const [name, setName] = useState(saveAs ? `${songName || (project && leafName(project)) || "Untitled"} copy` : "Untitled");
+  const [location, setLocation] = useState(project ? parentFolder(project) : "");
   const [busy, setBusy] = useState(false);
 
   const create = async () => {
@@ -85,7 +82,7 @@ function NewProject({ saveAs = false }: { saveAs?: boolean }) {
     if (!folder || !location.trim()) return;
     if (!saveAs && !(await confirmUnsaved("open"))) return;
     setBusy(true);
-    call(saveAs ? "project.saveAs" : "project.new", { path: `${location.trim().replace(/\/$/, "")}/${folder}` })
+    call(saveAs ? "project.saveAs" : "project.new", { path: joinPath(location.trim(), folder) })
       .then(() => setUi({ projectDialog: undefined }), () => {})
       .finally(() => setBusy(false));
   };
@@ -138,7 +135,7 @@ function OpenProject() {
               className="flex items-center gap-2 rounded-[4px] px-2 py-1.5 text-left hover:bg-control disabled:opacity-50"
               onClick={() => void openProject(p.path)}>
               <span className="truncate text-sm text-fg">{p.name}</span>
-              <span className="min-w-0 flex-1 truncate text-2xs text-faint">{parentOf(p.path)}</span>
+              <span className="min-w-0 flex-1 truncate text-2xs text-faint">{parentFolder(p.path)}</span>
               <span className="shrink-0 text-2xs text-faint">{p.path === current ? "open" : timeAgo(p.modified)}</span>
             </button>
           ))}

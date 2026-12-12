@@ -15,6 +15,7 @@ import {
   clearQueue, duration, exportMaps, forget, hear, hearNew, importMaps, needsHearing, pauseHearing, refreshMaps, removeReferences,
   resumeHearing, setInUse, unqueue, unskip, useAgentView, useMaps, type Song,
 } from "./maps";
+import { leafName, joinPath, parentFolder } from "@/lib/paths";
 
 /** The reference tracks GrooveKit has heard into maps: the songs by style, with which are in use,
     and the hearing queue. */
@@ -83,9 +84,9 @@ function Songs() {
     const ids = ticked.filter((s) => s.map).map((s) => s.id);
     const styleNames = [...new Set(ticked.filter((s) => s.map).map((s) => s.style))];
     const name = `${styleNames.length === 1 ? styleNames[0] : "GrooveKit"} maps.zip`;
-    const folder = references?.replace(/\/[^/]*$/, "");
-    void pickSavePath("Export song maps", folder ? `${folder}/${name}` : name, ["zip"]).then((path) => {
-      if (path) void exportMaps(ids, path).then((r) => setMessage(`Exported ${r.count} map${r.count === 1 ? "" : "s"} to ${r.path.replace(/^.*\//, "")}`), () => {});
+    const folder = references && parentFolder(references);
+    void pickSavePath("Export song maps", folder ? joinPath(folder, name) : name, ["zip"]).then((path) => {
+      if (path) void exportMaps(ids, path).then((r) => setMessage(`Exported ${r.count} map${r.count === 1 ? "" : "s"} to ${leafName(r.path)}`), () => {});
     });
   };
 

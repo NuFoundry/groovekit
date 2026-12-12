@@ -1,7 +1,12 @@
 #include "Ort.h"
 
-#include <dlfcn.h>
 #include <mutex>
+
+#if defined (_WIN32)
+ #include <juce_core/juce_core.h>
+#else
+ #include <dlfcn.h>
+#endif
 
 namespace gk::listening
 {
@@ -20,13 +25,24 @@ void loadOnnxRuntime (const std::filesystem::path& dylib)
         return;
 
     // Never unloaded: sessions and the environment live until the process ends.
+    using GetApiBase = const OrtApiBase* (*)();
+
+   #if defined (_WIN32)
+    // By its full path, so it's this one and not an older copy that comes with Windows.
+    static juce::DynamicLibrary library;
+
+    if (! library.open (juce::String (dylib.string())))
+        throw std::runtime_error ("Couldn't load ONNX Runtime from " + dylib.string());
+
+    auto getApiBase = reinterpret_cast<GetApiBase> (library.getFunction ("OrtGetApiBase"));
+   #else
     auto* handle = dlopen (dylib.c_str(), RTLD_NOW | RTLD_LOCAL);
 
     if (handle == nullptr)
         throw std::runtime_error ("Couldn't load ONNX Runtime from " + dylib.string() + ": " + dlerror());
 
-    using GetApiBase = const OrtApiBase* (*)();
     auto getApiBase = reinterpret_cast<GetApiBase> (dlsym (handle, "OrtGetApiBase"));
+   #endif
     const auto* api = getApiBase != nullptr ? getApiBase()->GetApi (ORT_API_VERSION) : nullptr;
 
     if (api == nullptr)

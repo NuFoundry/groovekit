@@ -92,7 +92,7 @@ namespace
 
         for (auto json : {
                  Json::parse (R"({ "type": "addChannel", "channel": { "id": "beep", "instrument": { "type": "sampler", "layers": [
-                                   { "id": "l", "pitchTracking": false, "sample": ")" + test::fixture ("beep.wav").string() + R"(" } ] } } })"),
+                                   { "id": "l", "pitchTracking": false, "sample": ")" + test::inJson (test::fixture ("beep.wav").string()) + R"(" } ] } } })"),
                  Json::parse (R"({ "type": "addPattern", "pattern": { "id": "p", "notes": [
                                    { "channel": "beep", "start": 0, "length": 240, "velocity": 127 },
                                    { "channel": "beep", "start": 960, "length": 240, "velocity": 127 } ] } })"),
@@ -680,7 +680,7 @@ TEST_CASE ("Notes and pattern clips change the playing Edit without rebuilding i
 
     // Notes for a channel that played none before need its track: that rebuilds.
     readValue (r, Json::parse (R"({ "type": "addChannel", "channel": { "id": "hat", "instrument": { "type": "sampler", "layers": [
-                                   { "id": "l", "pitchTracking": false, "sample": ")" + test::fixture ("beep.wav").string() + R"(" } ] } } })"), command);
+                                   { "id": "l", "pitchTracking": false, "sample": ")" + test::inJson (test::fixture ("beep.wav").string()) + R"(" } ] } } })"), command);
     session->execute ({ command });
     live.updateNow();
     readValue (r, Json::parse (R"({ "type": "addNotes", "pattern": "p", "notes": [ { "channel": "hat", "start": 0, "length": 120 } ] })"), command);

@@ -38,14 +38,19 @@ The next version tag then builds a release that opens without a warning.
 
 ## Building (macOS)
 
-Requirements: Xcode Command Line Tools, CMake ≥ 3.22, Ninja, Node ≥ 24 and pnpm.
+Requirements: Xcode Command Line Tools, CMake ≥ 3.22, Ninja, Node ≥ 24 and pnpm
+(`brew install cmake ninja pnpm`; the full Xcode app isn't needed).
 
 ```sh
-git submodule update --init --recursive
+# Tracktion Engine refers to JUCE over SSH; this fetches it over HTTPS, so no GitHub key is needed.
+git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --recursive
 cmake --preset dev
 cmake --build --preset dev
 ctest --preset dev
 ```
+
+[docs/development.md](docs/development.md) has every step: tools, tests, running, packaging the
+app, and the Windows build, which CI builds and tests but which hasn't been used on a PC yet.
 
 ## Using the engine
 

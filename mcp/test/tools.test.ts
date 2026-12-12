@@ -64,17 +64,26 @@ describe.skipIf(!existsSync(enginePath))("MCP tools against a running engine", (
     // App data, references, guides and caches in the test's own folder: picks write verdicts.
     const env = { ...process.env, GROOVEKIT_APP_DATA: join(project, "app"), GROOVEKIT_REFERENCES: join(project, "references"),
                   GROOVEKIT_GUIDES: join(project, "guides"), GROOVEKIT_CACHE_DIR: join(project, "cache") };
-    engineProcess = spawn(enginePath, ["serve", project, "--port", String(port), "--library", join(project, "library.json"), "--no-audio", "1"], { stdio: "ignore", env });
+    engineProcess = spawn(enginePath, ["serve", project, "--port", String(port), "--library", join(project, "library.json"), "--no-audio", "1"], { stdio: ["ignore", "ignore", "pipe"], env });
     engine = new EngineClient(`ws://127.0.0.1:${port}`);
 
-    for (let i = 0; i < 100; i++) {
+    // What the engine says and how it ends, for when it doesn't come up.
+    let said = "";
+    let ended: string | undefined;
+    engineProcess.stderr?.on("data", (chunk) => (said = (said + chunk).slice(-4000)));
+    engineProcess.on("error", (e) => (ended = `couldn't be started: ${e.message}`));
+    engineProcess.on("exit", (code, signal) => (ended = `ended with ${signal ?? `code ${code}`}`));
+
+    let connected = false;
+    for (let i = 0; i < 100 && !connected && ended === undefined; i++) {
       try {
         await engine.connect();
-        break;
+        connected = true;
       } catch {
         await new Promise((r) => setTimeout(r, 100));
       }
     }
+    if (!connected) throw new Error(`The engine ${ended ?? "didn't answer on its port"}${said ? `:\n${said}` : ""}`);
 
     const server = new McpServer({ name: "groovekit", version: "test" }, { instructions });
     registerTools(server, engine, fileReference);
@@ -87,7 +96,8 @@ describe.skipIf(!existsSync(enginePath))("MCP tools against a running engine", (
   afterAll(() => {
     engine?.close();
     engineProcess?.kill("SIGTERM");
-    rmSync(project, { recursive: true, force: true });
+    // (Windows keeps the folder until the engine has let go of it.)
+    rmSync(project, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   });
 
   it("lists the tools", async () => {
@@ -183,7 +193,7 @@ describe.skipIf(!existsSync(enginePath))("MCP tools against a running engine", (
     }
 
     const kicks = await call("search_samples", { category: "kick" });
-    expect(kicks.value.results.map((r: any) => r.path.split("/").pop())).toEqual(["kick.wav"]);
+    expect(kicks.value.results.map((r: any) => r.path.split(/[\\/]/).pop())).toEqual(["kick.wav"]);
 
     const bass = await call("search_samples", { query: "bass" });
     expect(bass.value.results[0].rootKey).toBe(45);

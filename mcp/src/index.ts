@@ -44,10 +44,18 @@ function freePort(): Promise<number> {
   });
 }
 
+/** Where the engine keeps its settings and registers itself (EngineContext::getAppDataFolder). */
+function appData(): string {
+  if (process.env.GROOVEKIT_APP_DATA) return process.env.GROOVEKIT_APP_DATA;
+  return process.platform === "win32"
+    ? join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "GrooveKit")
+    : join(homedir(), "Library", "Application Support", "GrooveKit");
+}
+
 /** The URL of a live engine already serving this project, from the registrations serving engines
     write (one file per engine in the app data folder). */
 function runningEngine(project: string): string | undefined {
-  const registry = join(homedir(), "Library", "Application Support", "GrooveKit", "engines");
+  const registry = join(appData(), "engines");
   let files: string[] = [];
   try {
     files = readdirSync(registry);
@@ -75,7 +83,7 @@ let engineProcess: ChildProcess | undefined;
 const port = values.port ?? String(sharedUrl ? 7878 : await freePort());
 
 if (!sharedUrl) {
-  const enginePath = values.engine ?? resolve(import.meta.dirname, "..", "..", "build", "dev", "engine", "groovekit-engine");
+  const enginePath = values.engine ?? resolve(import.meta.dirname, "..", "..", "build", "dev", "engine", process.platform === "win32" ? "groovekit-engine.exe" : "groovekit-engine");
 
   // stdout belongs to MCP, so the engine's output goes to stderr.
   engineProcess = spawn(enginePath, ["serve", project, "--port", port, "--parent-pid", String(process.pid)],
@@ -106,7 +114,9 @@ await server.connect(new StdioServerTransport());
 
 const shutdown = () => {
   engine.close();
-  engineProcess?.kill("SIGTERM");
+  // On Windows a kill gives the engine no chance to save what its open plugins hold: there it
+  // quits by itself once this process (its --parent-pid) is gone.
+  if (process.platform !== "win32") engineProcess?.kill("SIGTERM");
   process.exit(0);
 };
 

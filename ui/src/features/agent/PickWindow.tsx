@@ -8,6 +8,7 @@ import { useAgentChoices } from "./agent";
 import { loadVoiceModel, RECORDER_ERRORS, transcribe, transcriptText, useRecorder, useVoiceModel, useVoiceRecorder } from "./voice";
 import { call, listen, toast, useEngine } from "@/state/engine";
 import { closeWindow, openWindow, type OpenWindow } from "@/state/windows";
+import { leafName } from "@/lib/paths";
 
 /** A choice the agent puts to the user: two to ten sounds to pick from by ear. */
 export interface Offer {
@@ -40,7 +41,7 @@ listen("picks", (params: Offer | { id: number; choice: number }) => {
 });
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRST".split("");
-const name = (path: string) => path.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
+const name = (path: string) => leafName(path).replace(/\.[^.]+$/, "");
 
 /** A candidate's notes as a strip of piano roll, on a time scale shared by the offer's candidates
     (so a faster version looks faster) and its own pitch range. */

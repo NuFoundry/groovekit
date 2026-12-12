@@ -23,9 +23,14 @@ std::vector<fs::path> PluginCatalog::getBundledPluginFolders()
     if (auto env = std::getenv ("GROOVEKIT_BUNDLED_PLUGINS"))
         folders.emplace_back (env);
 
-    // In the app: Contents/MacOS/groovekit-engine, beside Contents/Resources.
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+   #if JUCE_MAC
+    // In the app: Contents/MacOS/groovekit-engine, beside Contents/Resources.
     folders.push_back (fs::path (exe.getParentDirectory().getParentDirectory().getChildFile ("Resources/Plug-Ins").getFullPathName().toStdString()));
+   #else
+    // In the installed app: beside the engine.
+    folders.push_back (fs::path (exe.getParentDirectory().getChildFile ("Plug-Ins").getFullPathName().toStdString()));
+   #endif
 
    #ifdef GK_BUILT_PLUGINS
     folders.emplace_back (GK_BUILT_PLUGINS);

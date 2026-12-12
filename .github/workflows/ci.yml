@@ -85,3 +85,88 @@ jobs:
           name: renders
           path: ${{ runner.temp }}/groovekit-tests-*
           if-no-files-found: ignore
+
+  windows:
+    name: Windows (engine, tests, installer)
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out submodules
+        shell: bash
+        run: |
+          # JUCE is referenced over SSH inside Tracktion's .gitmodules
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --recursive --depth 1
+
+      # The compiler's environment (what the "x64 Native Tools" prompt sets), for the steps below.
+      - name: Set up MSVC
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "No Visual Studio with the C++ tools" }
+          $keep = '^(Path|INCLUDE|LIB|LIBPATH|VCINSTALLDIR|VCToolsInstallDir|VCToolsVersion|VCToolsRedistDir|VSINSTALLDIR|WindowsSdkDir|WindowsSDKVersion|WindowsSdkBinPath|WindowsLibPath|UCRTVersion|UniversalCRTSdkDir|VSCMD_ARG_TGT_ARCH|VSCMD_ARG_HOST_ARCH)='
+          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | Where-Object { $_ -match $keep } | Add-Content -Path $env:GITHUB_ENV -Encoding utf8
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
+
+      # One optimised build serves the tests and the installer.
+      - name: Configure
+        run: cmake --preset release -DGK_BUILD_TESTS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+
+      - name: Build
+        id: build
+        # Past the first error, so one run shows every file that doesn't compile.
+        run: cmake --build --preset release -- -k 0
+
+      - name: Test
+        run: ctest --test-dir build/release --output-on-failure
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+
+      - uses: pnpm/action-setup@v4
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+
+      - name: MCP tests against the engine
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @groovekit/mcp test
+        env:
+          GROOVEKIT_ENGINE: ${{ github.workspace }}\build\release\engine\groovekit-engine.exe
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - uses: Swatinem/rust-cache@v2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          workspaces: ui/src-tauri
+
+      - name: Build the installer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: ui
+        run: pnpm exec tauri build --bundles nsis
+
+      - name: Upload the installer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrooveKit-Windows
+          path: ui/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Upload renders on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renders-windows
+          path: ${{ runner.temp }}/groovekit-tests-*
+          if-no-files-found: ignore

@@ -8,14 +8,19 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <CoreMIDI/CoreMIDI.h>
-#include <mach/mach_time.h>
 #include <tracktion_engine/tracktion_engine.h>
+
+// The probe is a CoreMIDI destination, so the tests that listen to a real clock are the Mac's.
+#if JUCE_MAC
+ #include <CoreMIDI/CoreMIDI.h>
+ #include <mach/mach_time.h>
+#endif
 
 using namespace gk;
 using model::Json;
 namespace te = tracktion;
 
+#if JUCE_MAC
 namespace
 {
     /** A virtual MIDI destination that notes when each message is due. CoreMIDI hands messages
@@ -158,6 +163,7 @@ namespace
         }
     }
 }
+#endif
 
 namespace
 {
@@ -265,6 +271,7 @@ TEST_CASE ("MIDI clock stops, and stops and starts again after a jump")
     CHECK_FALSE (generator.isRunning());
 }
 
+#if JUCE_MAC
 TEST_CASE ("MIDI clock is steady from the first beat", "[.][hardware]")
 {
     auto& engine = test::getEngine();
@@ -392,3 +399,4 @@ TEST_CASE ("The Digitakt follows the clock evenly", "[.][digitakt]")
     CHECK (clipStart + hits.front() < 0.05);    // the downbeat of bar 1 is there
     CHECK (*hi - *lo < 3.0);                    // no drift or wobble
 }
+#endif

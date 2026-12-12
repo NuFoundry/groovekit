@@ -66,7 +66,7 @@ target_sources(gk_engine PRIVATE
     src/plugins/MachineBridge.cpp
     src/plugins/PluginCatalog.cpp
     src/plugins/PluginWindows.cpp
-    src/plugins/WindowOrder.mm
+    src/platform/Platform.cpp
     src/render/Encode.cpp
     src/render/Render.cpp
     src/render/Stretch.cpp
@@ -93,6 +93,14 @@ target_sources(gk_engine PRIVATE
     src/session/Transaction.cpp
     src/voice/Transcriber.cpp)
 
+# Ordering plugin windows among other apps' windows: AppKit on a Mac, the window manager's own
+# calls elsewhere.
+if(APPLE)
+    target_sources(gk_engine PRIVATE src/plugins/WindowOrder.mm)
+else()
+    target_sources(gk_engine PRIVATE src/plugins/WindowOrder.cpp)
+endif()
+
 target_include_directories(gk_engine PUBLIC src)
 
 # What the engine and GrooveKit's own plugins both include: how the rhythm machines talk to it.
@@ -111,8 +119,12 @@ target_include_directories(gk_engine SYSTEM PUBLIC "${onnxruntime_SOURCE_DIR}/in
 
 target_sources(gk_engine PRIVATE "${rubberband_SOURCE_DIR}/single/RubberBandSingle.cpp")
 target_include_directories(gk_engine PRIVATE "${rubberband_SOURCE_DIR}")
-set_source_files_properties("${rubberband_SOURCE_DIR}/single/RubberBandSingle.cpp" PROPERTIES COMPILE_OPTIONS "-w")
-set_source_files_properties("${guides_cpp}" src/plugins/WindowOrder.mm PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties("${rubberband_SOURCE_DIR}/single/RubberBandSingle.cpp" PROPERTIES COMPILE_OPTIONS "${GK_NO_WARNING_OPTIONS}")
+if(WIN32)
+    # It includes windows.h, whose min and max macros its std::min and std::max can't live with.
+    set_source_files_properties("${rubberband_SOURCE_DIR}/single/RubberBandSingle.cpp" PROPERTIES COMPILE_DEFINITIONS "NOMINMAX;_USE_MATH_DEFINES")
+endif()
+set_source_files_properties("${guides_cpp}" src/plugins/WindowOrder.mm src/plugins/WindowOrder.cpp src/platform/Platform.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 gk_optimise_third_party()
 
 # The heavy headers every engine file includes, compiled once: Tracktion (with JUCE) and JSON.
@@ -174,6 +186,11 @@ endif()
 target_compile_definitions(gk_engine PRIVATE GK_BUILT_PLUGINS="${GK_PLUGINS_DIR}")
 
 add_executable(groovekit-engine src/main.cpp)
+
+if(WIN32)
+    # Paths and text are UTF-8 in the engine, on Windows too (see the manifest).
+    target_sources(groovekit-engine PRIVATE windows/utf8.manifest)
+endif()
 target_link_libraries(groovekit-engine PRIVATE gk_engine juce::juce_recommended_warning_flags)
 add_dependencies(groovekit-engine Triad_VST3 Quartet_VST3 Sextet_VST3 Kessel_VST3 Groove8_VST3 Groove9_VST3 Groove3_VST3 Chamber_VST3 Echo_VST3)
 
