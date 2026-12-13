@@ -49,7 +49,7 @@ FetchContent_MakeAvailable(nlohmann_json)
 
 FetchContent_Declare(ixwebsocket
     GIT_REPOSITORY https://github.com/machinezone/IXWebSocket.git
-    GIT_TAG v12.0.1
+    GIT_TAG v13.0.0
     GIT_SHALLOW TRUE)
 set(USE_TLS OFF CACHE INTERNAL "")
 set(USE_ZLIB OFF CACHE INTERNAL "")
