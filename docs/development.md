@@ -187,10 +187,19 @@ link. What this builds isn't for shipping.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and on pull requests: the schema, MCP, UI
-and website checks and the engine with sanitizers on macOS, and the Windows build, tests and
-installer (kept as the `GrooveKit-Windows` artifact of the run). `release.yml` builds, signs and
-publishes the macOS app when a version tag is pushed; Windows isn't published yet.
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`, unless they only change the
+website, the docs or the repository's Markdown. Pull requests get the quick checks: the schema, MCP
+and UI checks, the engine's optimised build with its tests and the MCP tests on macOS, and the
+Windows build and tests. Pushes to `main` add the engine with sanitizers on macOS (about an hour
+from a cold cache) and the Windows installer (kept as the `GrooveKit-Windows` artifact of the run);
+both also run when the workflow is started by hand ("Run workflow" on the Actions tab). A new push
+to a pull request cancels its running checks; runs on `main` finish. Compiler caches (ccache) are
+saved by runs on `main` only, and pull requests start from them.
+
+`pages.yml` builds and type-checks the website when `web/` changes, and publishes it from `main`.
+`release.yml` builds, signs and publishes the macOS app when a version tag is pushed; Windows isn't
+published yet. Dependabot (`.github/dependabot.yml`) proposes updates to the actions, the Node
+packages and the Rust crates once a month, grouped.
 
 ## Dependencies
 
