@@ -70,6 +70,7 @@ private:
     gkp::dsp::OnePole tone;
     gkp::mod::BandSplit band;
     gkp::dsp::Smoothed feedback, mix, gain, drive;
+    float made = 1;     // the make-up for the notches' loss at the mix
 
     // A changed mode or stage count crossfades from the old sound to the new.
     int mode = classic, stages = 6, notches = 4, fromMode = classic, fromStages = 6, fromNotches = 4;

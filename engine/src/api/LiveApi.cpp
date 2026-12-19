@@ -523,14 +523,26 @@ Json ApiHandler::callPlugins (const std::string& method, const Json& params, Cli
             entry["from"] = p->valueToString (range.getStart()).toStdString();
             entry["to"] = p->valueToString (range.getEnd()).toStdString();
 
-            if (const auto states = p->getNumberOfStates(); states >= 2 && states <= 128)
+            // (The host library knows the steps of VST2 parameters only: ask the plugin itself.)
+            if (auto* instance = external->getAudioPluginInstance())
             {
-                auto choices = Json::array();
+                for (auto* own : instance->getParameters())
+                {
+                    if (own->getName (1024) != p->getParameterName())
+                        continue;
 
-                for (int n = 0; n < states; ++n)
-                    choices.push_back (p->valueToString (range.getStart() + range.getLength() * static_cast<float> (n) / static_cast<float> (states - 1)).toStdString());
+                    if (const auto states = own->getNumSteps(); own->isDiscrete() && states >= 2 && states <= 128)
+                    {
+                        auto choices = Json::array();
 
-                entry["choices"] = choices;
+                        for (int n = 0; n < states; ++n)
+                            choices.push_back (own->getText (static_cast<float> (n) / static_cast<float> (states - 1), 1024).toStdString());
+
+                        entry["choices"] = choices;
+                    }
+
+                    break;
+                }
             }
 
             parameters.push_back (std::move (entry));
