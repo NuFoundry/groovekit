@@ -8,18 +8,35 @@ namespace gkp
 {
 
 /** The complex phaser's and flanger's picture: a response curve (gain 0-1.5 at each point from
-    left to right, from responseAt) filling the pad, and along its foot the sweep's cycle with the
-    LFO's place in it, marked in quarters as a bar is. */
+    left to right, from responseAt) filling the pad, along its foot the sweep's cycle with the
+    LFO's place in it, marked in quarters as a bar is, and above that the steps (-1 to 1) when
+    they're on. */
 inline void drawSweepPicture (juce::Graphics& g, juce::Rectangle<float> area, const Theme& theme, juce::Colour accent,
-                              const std::function<float (float)>& responseAt, float lfoPhase, const juce::String& caption)
+                              const std::function<float (float)>& responseAt, float lfoPhase, const juce::String& caption,
+                              const std::vector<float>& steps = {})
 {
     const auto strip = area.removeFromBottom (14).reduced (6, 4);
-    juce::Path curve;
-    const auto steps = 160;
 
-    for (int i = 0; i <= steps; ++i)
+    if (! steps.empty())
     {
-        const auto t = static_cast<float> (i) / steps;
+        const auto row = area.removeFromBottom (24).reduced (6, 2);
+        const auto w = row.getWidth() / static_cast<float> (steps.size());
+        g.setColour (accent.withAlpha (0.5f));
+
+        for (size_t i = 0; i < steps.size(); ++i)
+        {
+            const auto v = juce::jlimit (-1.0f, 1.0f, steps[i]);
+            const auto h = std::max (1.0f, std::abs (v) * row.getHeight() * 0.5f);
+            g.fillRect (row.getX() + w * static_cast<float> (i) + 1, v >= 0 ? row.getCentreY() - h : row.getCentreY(), w - 2, h);
+        }
+    }
+
+    juce::Path curve;
+    const auto points = 160;
+
+    for (int i = 0; i <= points; ++i)
+    {
+        const auto t = static_cast<float> (i) / points;
         const auto gain = juce::jlimit (0.0f, 1.5f, responseAt (t));
         const auto x = area.getX() + area.getWidth() * t;
         const auto y = area.getBottom() - (area.getHeight() - 8) * gain / 1.5f;

@@ -58,13 +58,19 @@ void Editor::drawPad (juce::Graphics& g, juce::Rectangle<float> area)
     const auto stages = s.mode == notch || s.mode == barberpole ? 2 * s.notches : s.stages;
     const auto m = s.mix;
 
+    std::vector<float> steps;
+
+    if (get (gkp::mod::id::stepsOn) >= 0.5f)
+        for (int i = 0; i < juce::roundToInt (get (gkp::mod::id::stepCount)); ++i)
+            steps.push_back (get (gkp::mod::id::step (i)));
+
     gkp::drawSweepPicture (g, area, theme, accent, [&] (float t)
     {
         const auto f = 20.0f * std::pow (1000.0f, t);
         const auto phase = -2.0f * static_cast<float> (stages) * std::atan (f / centre);
         const auto re = (1 - std::abs (m)) + m * std::cos (phase), im = m * std::sin (phase);
         return std::sqrt (re * re + im * im);
-    }, processor.lfoPhase.load(), juce::String (juce::roundToInt (centre)) + " Hz");
+    }, processor.lfoPhase.load(), juce::String (juce::roundToInt (centre)) + " Hz", steps);
 }
 
 } // namespace swirl
