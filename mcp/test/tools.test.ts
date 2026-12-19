@@ -247,7 +247,7 @@ describe.skipIf(!existsSync(enginePath))("MCP tools against a running engine", (
       const added = await call("edit_project", {
         commands: [
           { type: "addEffect", insert, effect: { type: "plugin", id, sidechain: "kick",
-            plugin: { ...described.value.pluginRef, preset: "Synced: Bar Sweep", params: { Sync: 1, Division: at("1/2"), "Envelope source": 1 } } } },
+            plugin: { ...described.value.pluginRef, preset: name === "Swirl Phaser" ? "Synced: Bar Sweep" : "Synced: Drum Bus Bar Sweep", params: { Sync: 1, Division: at("1/2"), "Envelope source": 1 } } } },
           { type: "addClip", clip: { type: "automation", id: `${id}-depth`, row: 1, start: 0, length: 7680,
             target: { scope: "effect", insert, effect: id, param: "Depth" }, points: [{ time: 0, value: 0.2 }, { time: 7680, value: 0.8 }] } },
         ],
