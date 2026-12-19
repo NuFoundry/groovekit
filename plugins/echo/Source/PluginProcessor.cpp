@@ -148,23 +148,9 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
         return;
 
     // The tempo and the bar where this block plays, every block, so the times follow the song.
-    double tempo = 120, beatsPerBar = 4;
-    std::optional<double> beat;
-
-    if (auto* head = getPlayHead())
-    {
-        if (auto position = head->getPosition())
-        {
-            if (auto bpm = position->getBpm())
-                tempo = *bpm > 20 ? *bpm : 120.0;
-
-            if (auto signature = position->getTimeSignature(); signature && signature->denominator > 0)
-                beatsPerBar = signature->numerator * 4.0 / signature->denominator;
-
-            if (auto ppq = position->getPpqPosition(); ppq && position->getIsPlaying())
-                beat = *ppq;
-        }
-    }
+    const auto song = gkp::dsp::hostPosition (getPlayHead());
+    const auto tempo = song.bpm, beatsPerBar = song.beatsPerBar;
+    const auto beat = song.playing ? std::optional<double> (song.beats) : std::nullopt;
 
     auto* left = buffer.getWritePointer (0);
     auto* right = buffer.getWritePointer (buffer.getNumChannels() > 1 ? 1 : 0);

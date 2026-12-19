@@ -5,6 +5,7 @@ import type { BuiltinEffect, Insert } from "@groovekit/schema/project";
 import { useMemo } from "react";
 import { useCatalogue } from "@/lib/catalogue";
 import { execute, useEngine } from "@/state/engine";
+import { noteSeconds } from "./notes";
 import { ParamKnob, paramValue } from "./params";
 import { useEffectWaveform } from "./useEffectOutput";
 
@@ -73,18 +74,40 @@ function seconds(s: number) {
 }
 
 //==============================================================================
-const SYNC_QUARTERS = [0, 0.125, 0.25, 0.375, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 2, 4];
+/** The song's tempo and the length of its bar in quarter notes, for synced times. */
+function useTempo() {
+  const tempo = useEngine((s) => s.doc?.tempo ?? 120);
+  const ts = useEngine((s) => s.doc?.timeSignature);
+  return { tempo, beatsPerBar: ((ts?.numerator ?? 4) * 4) / (ts?.denominator ?? 4) };
+}
 
-/** The repeats on a time line: each one quieter by the feedback, bouncing between the sides
-    when ping-pong is on (left above the line, right below). */
+/** Beat lines (bars brighter) from 0 to `span` seconds, for a time line drawn by `x`. */
+function BeatGrid({ span, beat, beatsPerBar, x }: { span: number; beat: number; beatsPerBar: number; x: (t: number) => number }) {
+  const count = Math.min(200, Math.floor(span / beat));
+  return (
+    <>
+      {Array.from({ length: count + 1 }, (_, i) => (
+        <line key={i} x1={x(i * beat)} x2={x(i * beat)} y1={8} y2={H - 8} stroke={i % Math.round(beatsPerBar) === 0 ? "#26262c" : "#17171b"} />
+      ))}
+    </>
+  );
+}
+
+/** The repeats on a time line against the song's beats, so dotted and triplet notes show off the
+    beat: each one quieter by the feedback, bouncing between the sides when ping-pong is on (left
+    above the line, right below). */
 export function DelayEditor(props: EditorProps) {
   const p = useParams(props);
-  const tempo = useEngine((s) => s.doc?.tempo ?? 120);
-  const quarters = SYNC_QUARTERS[Math.round(p("sync"))] ?? 0;
-  const delay = quarters > 0 ? (quarters * 60) / tempo : p("timeMs") / 1000;
+  const catalogue = useCatalogue();
+  const { tempo, beatsPerBar } = useTempo();
+  const noteIndex = Math.round(p("note"));
+  const choices = catalogue?.delay?.params.note?.choices;
+  const synced = noteIndex > 0 && !!choices?.[noteIndex];
+  const delay = Math.min(20, noteSeconds(choices, noteIndex, tempo, p("timeMs") / 1000, beatsPerBar));
   const feedback = p("feedback") / 100;
   const pingPong = Math.round(p("pingPong")) === 1;
-  const span = Math.max(1, Math.min(8, delay * 9));
+  const beat = 60 / tempo;
+  const span = Math.max(beat * 4, Math.min(Math.max(8, beat * 16), delay * 9));
   const x = (t: number) => 14 + (t / span) * (W - 28);
   const mid = H / 2;
 
@@ -94,9 +117,9 @@ export function DelayEditor(props: EditorProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <Screen label={`${seconds(delay)} · ${taps.length} repeats shown`}>
+      <Screen label={`${synced ? `${choices![noteIndex]} = ` : ""}${seconds(delay)}${synced ? ` at ${Math.round(tempo)} BPM` : ""} · ${taps.length} repeats shown`}>
         <line x1={0} x2={W} y1={mid} y2={mid} stroke="#2c2c31" />
-        {Array.from({ length: Math.floor(span / delay) + 1 }, (_, i) => <line key={i} x1={x(i * delay)} x2={x(i * delay)} y1={8} y2={H - 8} stroke="#17171b" />)}
+        <BeatGrid span={span} beat={beat} beatsPerBar={beatsPerBar} x={x} />
         <rect x={x(0) - 3} y={mid - 60} width={6} height={120} rx={2} fill={FAINT} />
         {taps.map((tap, i) => {
           const h = tap.level * 60;
@@ -105,23 +128,36 @@ export function DelayEditor(props: EditorProps) {
         })}
         {pingPong && <><text x={6} y={16} fontSize={9} fill={ACCENT}>L</text><text x={6} y={H - 8} fontSize={9} fill={WET}>R</text></>}
       </Screen>
-      <Knobs props={props} ids={["sync", "timeMs", "feedback", "pingPong", "lowCut", "highCut", "width"]} names={{ timeMs: "Time", pingPong: "Ping-pong" }} />
-      {quarters > 0 && <div className="text-2xs text-faint">Synced to the song's tempo; Time is used when sync is off.</div>}
+      <Knobs props={props} ids={["note", "timeMs", "feedback", "pingPong", "lowCut", "highCut", "width", "duck"]} names={{ timeMs: "Time", pingPong: "Ping-pong" }} />
+      <div className="text-2xs text-faint">
+        {synced ? "The note follows the song's tempo; Time is used when Note is off." : "Note off: the delay takes Time."}
+        {" "}Dotted (.) and triplet (T) notes: 1/16T is the 1/24.
+      </div>
     </div>
   );
 }
 
 //==============================================================================
 /** The tail's shape: the pre-delay gap, early reflections, then the decay to -60 dB, with the
-    highs (dashed) dying sooner the more it's damped. */
+    highs (dashed) dying sooner the more it's damped; against the song's beats when a time is synced. */
 export function ReverbEditor(props: EditorProps) {
   const p = useParams(props);
-  const pre = p("preDelayMs") / 1000, decay = p("decay"), size = p("size") / 100, damping = p("damping");
+  const catalogue = useCatalogue();
+  const { tempo, beatsPerBar } = useTempo();
+  const params = catalogue?.reverb?.params;
+  const preNote = Math.round(p("preDelayNote")), decayNote = Math.round(p("decayNote"));
+  const pre = Math.min(2, noteSeconds(params?.preDelayNote?.choices, preNote, tempo, p("preDelayMs") / 1000, beatsPerBar));
+  const decay = noteSeconds(params?.decayNote?.choices, decayNote, tempo, p("decay"), beatsPerBar);
+  const size = p("size") / 100, damping = Math.min(p("damping"), p("highCut"));
+  const type = Math.round(p("type"));
+  const synced = preNote > 0 || decayNote > 0;
   const span = pre + decay * 1.1;
   const x = (t: number) => 10 + (t / span) * (W - 20);
   const y = (db: number) => 14 + (-db / 66) * (H - 28);
   // Highs lose more per pass the lower the damping; roughly how much sooner they're gone.
   const highDecay = decay * Math.min(1, Math.max(0.15, Math.log(damping / 1000) / Math.log(20)));
+  // How much smaller each type's space is (as the engine's reverb types).
+  const scale = [1, 0.55, 0.45, 0.75][type] ?? 1;
 
   const noise = useMemo(() => {
     let seed = 7;
@@ -133,21 +169,30 @@ export function ReverbEditor(props: EditorProps) {
     const level = (-60 * (t - pre)) / decay - r * 12;
     return `${i ? "L" : "M"} ${x(t)} ${y(Math.max(-66, level))}`;
   }).join(" ");
-  const reflections = Array.from({ length: 7 }, (_, i) => pre + ((i + 1) * 0.012 + noise[i] * 0.01) * (0.4 + size * 2.6));
+  const reflections = Array.from({ length: 7 }, (_, i) => pre + ((i + 1) * 0.012 + noise[i] * 0.01) * (0.4 + size * 2.6) * scale);
+  const note = (id: string, index: number) => params?.[id]?.choices?.[index];
+  const label = [
+    preNote > 0 ? `pre ${note("preDelayNote", preNote)} = ${seconds(pre)}` : "",
+    `${decayNote > 0 ? `${note("decayNote", decayNote)} = ` : ""}${seconds(decay)} to -60 dB`,
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="flex flex-col gap-2">
-      <Screen label={`${seconds(decay)} to -60 dB`}>
+      <Screen label={label + (synced ? ` at ${Math.round(tempo)} BPM` : "")}>
+        {synced && <BeatGrid span={span} beat={60 / tempo} beatsPerBar={beatsPerBar} x={x} />}
         {[-12, -24, -36, -48, -60].map((db) => <line key={db} x1={0} x2={W} y1={y(db)} y2={y(db)} stroke="#17171b" />)}
         <path d={`${cloud} L ${x(span)} ${y(-66)} L ${x(pre)} ${y(-66)} Z`} fill={WET} fillOpacity={0.18} />
         <path d={`M ${x(pre)} ${y(0)} L ${x(pre + decay)} ${y(-60)}`} stroke={WET} strokeWidth={2} />
         <path d={`M ${x(pre)} ${y(-3)} L ${x(pre + highDecay)} ${y(-60)}`} stroke={ACCENT} strokeWidth={1.5} strokeDasharray="4 3" />
-        {reflections.map((t, i) => <line key={i} x1={x(t)} x2={x(t)} y1={y(-4 - i * 3)} y2={y(-66)} stroke="#d6d6db" strokeOpacity={0.6} />)}
+        {(type === 1 || type === 3) && reflections.map((t, i) => <line key={i} x1={x(t)} x2={x(t)} y1={y(-4 - i * 3)} y2={y(-66)} stroke="#d6d6db" strokeOpacity={0.6} />)}
         <line x1={x(0)} x2={x(0)} y1={y(0)} y2={y(-66)} stroke={FAINT} strokeWidth={3} />
         {pre > 0.005 && <text x={x(pre / 2)} y={y(-62)} fontSize={9} textAnchor="middle" fill={FAINT}>pre</text>}
         <text x={W - 12} y={y(-50)} fontSize={9} textAnchor="end" fill={ACCENT}>highs</text>
       </Screen>
-      <Knobs props={props} ids={["preDelayMs", "size", "decay", "damping", "lowCut", "diffusion", "width"]} names={{ preDelayMs: "Pre-delay", lowCut: "Low cut" }} />
+      {/* A time's knob in ms or s only while its note is off. */}
+      <Knobs props={props} ids={["type", ...(preNote > 0 ? [] : ["preDelayMs"]), "preDelayNote", "size", ...(decayNote > 0 ? [] : ["decay"]), "decayNote",
+        "damping", "diffusion", "lowCut", "highCut", "width", "duck"]}
+        names={{ preDelayMs: "Pre-delay", preDelayNote: "Pre-delay note", decayNote: "Decay note", lowCut: "Low cut", highCut: "High cut" }} />
     </div>
   );
 }

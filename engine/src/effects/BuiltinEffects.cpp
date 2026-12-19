@@ -144,27 +144,52 @@ namespace
               } },
 
             { BuiltinEffectKind::reverb, ReverbPlugin::xmlTypeName,
-              "Algorithmic reverb with pre-delay, an even, dense tail and damping. Outputs only the reverb: set how much is heard with the effect's mix.",
+              "Reverb, the simple one: choose a space (type), set how long it rings (decay, or decayNote so the tail fits the groove), "
+              "keep it clear of the bass (lowCut), done. Pre-delay in ms or as a note value (preDelayNote, up to 2 s) and a decay in "
+              "seconds or a note value both follow the song's tempo and its changes. An eight-line network with damping and diffusion; "
+              "duck lowers the tail while the input plays. Outputs only the reverb: set how much is heard with the effect's mix. "
+              "Note values: 1/64 to 1/1 with \".\" dotted and \"T\" triplet (1/16T is the 1/24), quintuplets \"Q\" and septuplets "
+              "\"S\", then 2, 4 and 8 bars; give them by name. For a professional reverb (algorithms, shimmer, gate, decay by "
+              "frequency, freeze) use GrooveKit's Chamber plugin.",
               {
-                  { "preDelayMs", "ms", 0, 250, 10, "Time before the reverb starts; separates it from the dry sound.", "preDelayMs" },
+                  { "preDelayMs", "ms", 0, 250, 10, "Time before the reverb starts, when preDelayNote is off; separates it from the dry sound.", "preDelayMs" },
                   { "size", "%", 0, 100, 50, "Room size: the spacing of the reflections.", "size" },
-                  { "decay", "s", 0.2, 20, 2, "Time for the tail to fall 60 dB.", "decay" },
+                  { "decay", "s", 0.2, 20, 2, "Time for the tail to fall 60 dB, when decayNote is off.", "decay" },
                   { "damping", "Hz", 1000, 20000, 6000, "High frequencies above this fade faster, as in a real room.", "damping" },
                   { "lowCut", "Hz", 20, 1000, 150, "Lows below this don't go into the reverb, keeping it clear of the bass.", "lowCut" },
                   { "width", "%", 0, 100, 100, "Stereo width of the tail.", "width" },
                   { "diffusion", "%", 0, 100, 70, "How quickly the echoes blur into a smooth tail.", "diffusion" },
+                  { "type", "", 0, 3, 0, "The space (an index into the choices): hall (long and even), room (small, strong early reflections), "
+                    "plate (dense and bright at once, no reflections), chamber (in between).", "type", nullptr, nullptr, ReverbCore::typeNames() },
+                  { "highCut", "Hz", 1000, 20000, 20000, "Darkens the tail above this (20000 is off).", "highCut" },
+                  { "preDelayNote", "", 0, static_cast<double> (timeNoteNames().size() - 1), 0,
+                    "Pre-delay as a note value at the song's tempo (an index into the choices, or a name such as \"1/32\" or \"1/16T\"); off uses preDelayMs. Held at 2 s.",
+                    "preDelayNote", nullptr, nullptr, timeNoteNames() },
+                  { "decayNote", "", 0, static_cast<double> (timeNoteNames().size() - 1), 0,
+                    "The tail falls 60 dB within this note value at the song's tempo (an index into the choices, or a name such as \"1/2\" or \"2 bars\"); off uses decay.",
+                    "decayNote", nullptr, nullptr, timeNoteNames() },
+                  { "duck", "%", 0, 100, 0, "How far the tail ducks while the input plays, so it fills the gaps rather than the notes.", "duck" },
               }, 0.25 },
 
             { BuiltinEffectKind::delay, DelayPlugin::xmlTypeName,
-              "Stereo delay, in ms or synced to the tempo, with optional ping-pong, the repeats filtered as they fade. Outputs only the repeats: set how much is heard with the effect's mix.",
+              "Delay, the simple one: pick a note length (note), set how many repeats (feedback) and how dark they are (highCut), done. "
+              "The time is a note value at the song's tempo, following tempo changes at once, or timeMs with note off; held at 20 s "
+              "(two bars below 24 BPM). Optional ping-pong, the repeats filtered as they fade, and duck lowers them while the input "
+              "plays. Outputs only the repeats: set how much is heard with the effect's mix. Note values: 1/64 to 1/1 with \".\" "
+              "dotted and \"T\" triplet (1/16T is the 1/24, 1/8T the 1/12), quintuplets \"Q\" and septuplets \"S\", then 2, 4 "
+              "and 8 bars; give them by name. For a professional delay (tape and analogue characters, taps with groove, LFOs, "
+              "freeze) use GrooveKit's Echo plugin.",
               {
-                  { "sync", "", 0, 11, 6, "Note length the delay follows (an index into the choices); off uses timeMs.", "sync", nullptr, nullptr, DelayPlugin::syncNames() },
-                  { "timeMs", "ms", 1, 4000, 250, "Delay time when sync is off.", "timeMs" },
+                  { "note", "", 0, static_cast<double> (timeNoteNames().size() - 1), static_cast<double> (gkp::dsp::findNote ("1/8.") + 1),
+                    "Note length the delay follows (an index into the choices, or a name such as \"1/8.\", \"1/16T\", \"1/24\" or \"2 bars\"); off uses timeMs.",
+                    "note", nullptr, nullptr, timeNoteNames() },
+                  { "timeMs", "ms", 1, 4000, 250, "Delay time when note is off.", "timeMs" },
                   { "feedback", "%", 0, 95, 40, "How much of each repeat comes back: more repeats.", "feedback" },
                   { "pingPong", "", 0, 1, 0, "1 bounces the repeats between left and right.", "pingPong", nullptr, nullptr, { "off", "on" } },
                   { "lowCut", "Hz", 20, 2000, 100, "Thins the repeats below this.", "lowCut" },
                   { "highCut", "Hz", 1000, 20000, 8000, "Darkens the repeats above this.", "highCut" },
                   { "width", "%", 0, 100, 100, "Stereo width of the repeats.", "width" },
+                  { "duck", "%", 0, 100, 0, "How far the repeats duck while the input plays (they come back over a quarter second), so they fill the gaps.", "duck" },
               }, 0.3 },
 
             { BuiltinEffectKind::phaser, PhaserPlugin::xmlTypeName,
@@ -365,6 +390,151 @@ model::Json catalogueToJson()
     }
 
     return effects;
+}
+
+double choiceFromName (const ParamInfo& p, const std::string& name)
+{
+    const juce::String text (name);
+
+    for (size_t i = 0; i < p.choices.size(); ++i)
+        if (text.trim().equalsIgnoreCase (p.choices[i]))
+            return static_cast<double> (i);
+
+    const bool notes = p.choices.size() > 1 && juce::String (p.choices[0]) == "off" && juce::String (p.choices[1]) == gkp::dsp::noteValues()[0].name;
+
+    if (notes)
+    {
+        const auto note = gkp::dsp::parseNote (text);
+
+        if (note >= 0 && note + 1 < static_cast<int> (p.choices.size()))
+            return static_cast<double> (note + 1);
+
+        if (note >= 0)
+            throw std::runtime_error (std::string (p.id) + ": \"" + name + "\" is longer than it offers (up to " + p.choices.back() + ")");
+    }
+
+    std::string options;
+
+    for (auto* c : p.choices)
+        options += (options.empty() ? "" : ", ") + std::string (c);
+
+    throw std::runtime_error (std::string (p.id) + " has no choice \"" + name + "\"" + (p.choices.empty() ? " (it takes a number)" : " (choices: " + options + ")"));
+}
+
+namespace
+{
+    void resolveParams (const std::string& kind, model::Json& params)
+    {
+        if (! params.is_object())
+            return;
+
+        for (auto& info : getEffectCatalogue())
+            if (kind == model::toString (info.kind))
+                for (auto& [id, value] : params.items())
+                    if (value.is_string())
+                        if (auto* p = info.findParam (id))
+                            value = choiceFromName (*p, value.get<std::string>());
+    }
+
+    void resolveEffect (model::Json& effect)
+    {
+        if (effect.is_object() && effect.value ("type", "") == "builtin" && effect.contains ("kind") && effect["kind"].is_string()
+            && effect.contains ("params"))
+            resolveParams (effect["kind"].get<std::string>(), effect["params"]);
+    }
+}
+
+void resolveNamedParams (model::Json& commands, const model::Json& document)
+{
+    if (! commands.is_array())
+        return;
+
+    // Effects added earlier in the same batch, for updates of them: insert/effect -> kind.
+    std::map<std::string, std::string> added;
+
+    for (auto& c : commands)
+    {
+        if (! c.is_object())
+            continue;
+
+        const auto type = c.value ("type", "");
+
+        if (type == "addEffect" && c.contains ("effect"))
+        {
+            resolveEffect (c["effect"]);
+
+            if (c["effect"].is_object() && c["effect"].value ("type", "") == "builtin")
+                added[c.value ("insert", "") + "/" + c["effect"].value ("id", "")] = c["effect"].value ("kind", "");
+        }
+
+        if (type == "addInsert" && c.contains ("insert") && c["insert"].contains ("effects") && c["insert"]["effects"].is_array())
+            for (auto& e : c["insert"]["effects"])
+                resolveEffect (e);
+
+        if (type == "updateEffect" && c.contains ("changes") && c["changes"].is_object() && c["changes"].contains ("params"))
+        {
+            // The effect as the song has it (or as this batch added it), for its kind.
+            const auto insert = c.value ("insert", ""), id = c.value ("effect", "");
+
+            if (auto it = added.find (insert + "/" + id); it != added.end())
+            {
+                resolveParams (it->second, c["changes"]["params"]);
+                continue;
+            }
+
+            if (! document.contains ("mixer") || ! document["mixer"].contains ("inserts"))
+                continue;
+
+            for (auto& i : document["mixer"]["inserts"])
+                if (i.value ("id", "") == insert && i.contains ("effects"))
+                    for (auto& e : i["effects"])
+                        if (e.value ("id", "") == id && e.value ("type", "") == "builtin" && e.contains ("kind"))
+                            resolveParams (e["kind"].get<std::string>(), c["changes"]["params"]);
+        }
+    }
+}
+
+model::Json describeTimes (const model::BuiltinEffect& effect, double bpm, double beatsPerBar)
+{
+    if (effect.kind != BuiltinEffectKind::delay && effect.kind != BuiltinEffectKind::reverb)
+        return model::Json::object();
+
+    auto& info = getEffectInfo (effect.kind);
+    const auto param = [&] (const char* id)
+    {
+        auto it = effect.params.find (id);
+        return it != effect.params.end() ? it->second : info.findParam (id)->defaultValue;
+    };
+    const auto ms = [] (double seconds) { return std::round (seconds * 10000.0) / 10.0; };
+    auto out = model::Json::object();
+
+    // A time: its note value by name (or "off") and what it comes to now.
+    const auto time = [&] (const char* noteId, const char* key, double freeSeconds, double longest)
+    {
+        const auto note = std::min (static_cast<int> (std::lround (param (noteId))) - 1, gkp::dsp::timeNoteCount - 1);
+        const auto seconds = gkp::dsp::syncedSeconds (note, freeSeconds, bpm, beatsPerBar, longest);
+        out[key] = ms (seconds);
+
+        if (note >= 0)
+        {
+            out[noteId] = gkp::dsp::noteValues()[static_cast<size_t> (note)].name;
+
+            if (seconds < gkp::dsp::noteSeconds (note, bpm, beatsPerBar) - 1.0e-6)
+                out[std::string (key) + "Held"] = true;
+        }
+    };
+
+    if (effect.kind == BuiltinEffectKind::delay)
+    {
+        time ("note", "delayMs", param ("timeMs") / 1000.0, gkp::dsp::maxDelaySeconds);
+    }
+    else
+    {
+        time ("preDelayNote", "preDelayMs", param ("preDelayMs") / 1000.0, ReverbCore::maxPreDelaySeconds);
+        time ("decayNote", "decayMs", param ("decay"), 120.0);
+    }
+
+    return out;
 }
 
 tracktion::Plugin::Ptr createEffect (tracktion::Edit& edit, const model::BuiltinEffect& effect)

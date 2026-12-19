@@ -114,7 +114,7 @@ std::shared_ptr<const Config> buildConfig (const model::SamplerInstrument& instr
 const char* SamplerPlugin::xmlTypeName = "groovekitSampler";
 
 SamplerPlugin::SamplerPlugin (tracktion::PluginCreationInfo info)
-    : Plugin (info)
+    : Plugin (info), tempoPosition (std::make_unique<tracktion::tempo::Sequence::Position> (tracktion::createPosition (edit.tempoSequence)))
 {
     events.reserve (1024);
     restoreFromState();
@@ -171,9 +171,6 @@ double SamplerPlugin::getTailLength() const
 void SamplerPlugin::initialise (const tracktion::PluginInitialisationInfo& info)
 {
     samplerEngine.prepare (info.sampleRate, info.blockSizeSamples);
-    // One tempo per song (a change rebuilds the Edit): read here rather than per block on the
-    // audio thread, where the tempo sequence could rebuild its map.
-    bpm = edit.tempoSequence.getBpmAt ({});
 }
 
 void SamplerPlugin::applyToBuffer (const tracktion::PluginRenderContext& fc)
@@ -198,7 +195,9 @@ void SamplerPlugin::applyToBuffer (const tracktion::PluginRenderContext& fc)
 
     samplerEngine.setFilterControls (filterControls.cutoff->getCurrentValue(), filterControls.resonance->getCurrentValue(),
                                      filterControls.envelopeAmount->getCurrentValue());
-    samplerEngine.setTempo (bpm);
+    // The tempo where this block plays (as the effects read it), so synced LFOs follow tempo changes.
+    tempoPosition->set (fc.editTime.getStart());
+    samplerEngine.setTempo (tempoPosition->getTempo());
     samplerEngine.process (*fc.destBuffer, fc.bufferStartSample, fc.bufferNumSamples, events);
 }
 

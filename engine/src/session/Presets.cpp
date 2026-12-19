@@ -114,14 +114,26 @@ namespace
     { "name": "Plate", "params": { "preDelayMs": 10, "size": 45, "decay": 1.8, "damping": 9000, "lowCut": 200, "diffusion": 90, "width": 100 }, "mix": 0.25 },
     { "name": "Hall", "params": { "preDelayMs": 25, "size": 80, "decay": 3.5, "damping": 5000, "lowCut": 150, "diffusion": 75, "width": 100 }, "mix": 0.25 },
     { "name": "Snare verb", "params": { "preDelayMs": 0, "size": 40, "decay": 1.2, "damping": 8000, "lowCut": 300, "diffusion": 80, "width": 100 }, "mix": 0.3 },
-    { "name": "Huge", "params": { "preDelayMs": 40, "size": 100, "decay": 9, "damping": 4000, "lowCut": 250, "diffusion": 80, "width": 100 }, "mix": 0.3 }
+    { "name": "Huge", "params": { "preDelayMs": 40, "size": 100, "decay": 9, "damping": 4000, "lowCut": 250, "diffusion": 80, "width": 100 }, "mix": 0.3 },
+    { "name": "Room", "params": { "type": 1, "preDelayMs": 5, "size": 50, "decay": 0.8, "damping": 7000, "lowCut": 200, "diffusion": 70, "width": 90 }, "mix": 0.2 },
+    { "name": "Chamber", "params": { "type": 3, "preDelayMs": 15, "size": 50, "decay": 1.6, "damping": 6500, "lowCut": 200, "diffusion": 75 }, "mix": 0.25 },
+    { "name": "Snare plate", "params": { "type": 2, "preDelayMs": 0, "size": 50, "decay": 1.4, "damping": 10000, "lowCut": 300, "diffusion": 90 }, "mix": 0.3 },
+    { "name": "Vocal hall", "params": { "type": 0, "preDelayMs": 30, "size": 75, "decay": 2.8, "damping": 6000, "lowCut": 250, "highCut": 9000, "diffusion": 80, "duck": 30 }, "mix": 0.25 },
+    { "name": "Synced 1/16 pre-delay", "params": { "preDelayNote": 10, "size": 60, "decay": 2.2, "damping": 6000, "lowCut": 200, "diffusion": 75 }, "mix": 0.25 },
+    { "name": "Tail of a bar", "params": { "preDelayNote": 5, "decayNote": 26, "size": 70, "damping": 5500, "lowCut": 250, "diffusion": 80 }, "mix": 0.25 },
+    { "name": "Ducked plate", "params": { "type": 2, "size": 55, "decay": 2.5, "damping": 9000, "lowCut": 250, "diffusion": 90, "duck": 60 }, "mix": 0.3 }
   ],
   "delay": [
-    { "name": "1/8 dotted ping-pong", "params": { "sync": 6, "feedback": 35, "pingPong": 1, "lowCut": 200, "highCut": 6000 }, "mix": 0.25 },
-    { "name": "Quarter echo", "params": { "sync": 8, "feedback": 30, "lowCut": 150, "highCut": 7000 }, "mix": 0.25 },
-    { "name": "Slapback", "params": { "sync": 0, "timeMs": 110, "feedback": 5, "lowCut": 100, "highCut": 9000 }, "mix": 0.3 },
-    { "name": "Dub", "params": { "sync": 9, "feedback": 70, "lowCut": 300, "highCut": 2500 }, "mix": 0.35 },
-    { "name": "Wide 1/16", "params": { "sync": 2, "feedback": 20, "pingPong": 1 }, "mix": 0.2 }
+    { "name": "1/8 dotted ping-pong", "params": { "note": 18, "feedback": 35, "pingPong": 1, "lowCut": 200, "highCut": 6000 }, "mix": 0.25 },
+    { "name": "Quarter echo", "params": { "note": 20, "feedback": 30, "lowCut": 150, "highCut": 7000 }, "mix": 0.25 },
+    { "name": "Slapback", "params": { "note": 0, "timeMs": 110, "feedback": 5, "lowCut": 100, "highCut": 9000 }, "mix": 0.3 },
+    { "name": "Dub", "params": { "note": 22, "feedback": 70, "lowCut": 300, "highCut": 2500 }, "mix": 0.35 },
+    { "name": "Wide 1/16", "params": { "note": 10, "feedback": 20, "pingPong": 1 }, "mix": 0.2 },
+    { "name": "1/16 triplet", "params": { "note": 7, "feedback": 30, "pingPong": 1, "lowCut": 250, "highCut": 7000 }, "mix": 0.2 },
+    { "name": "1/8 triplet bounce", "params": { "note": 12, "feedback": 40, "pingPong": 1, "lowCut": 200, "highCut": 6000 }, "mix": 0.25 },
+    { "name": "Dub throw", "params": { "note": 22, "feedback": 75, "lowCut": 400, "highCut": 2000, "duck": 60 }, "mix": 0.4 },
+    { "name": "Ducked 1/8 dotted", "params": { "note": 18, "feedback": 45, "lowCut": 200, "highCut": 6000, "duck": 70 }, "mix": 0.3 },
+    { "name": "Half-bar wash", "params": { "note": 23, "feedback": 60, "lowCut": 250, "highCut": 3500, "duck": 40 }, "mix": 0.3 }
   ],
   "chorus": [
     { "name": "Subtle", "params": { "rate": 0.5, "depthMs": 2, "delayMs": 12, "feedback": 0, "width": 100 }, "mix": 0.3 },
@@ -307,6 +319,11 @@ Json list (const std::string& kind, const std::filesystem::path& folder)
             {
                 auto preset = Json::parse (std::ifstream (file));
                 preset["name"] = file.stem().string();
+
+                // Saved before a parameter changed: as it is now.
+                if (preset.contains ("params"))
+                    model::upgradeBuiltinParams (kind, preset["params"]);
+
                 user.push_back (preset);
             }
             catch (const std::exception&)

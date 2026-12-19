@@ -336,30 +336,6 @@ struct Smoothed
 };
 
 //==============================================================================
-/** Tempo divisions for synced times: name and length in beats. */
-struct Division
-{
-    const char* name;
-    float beats;
-};
-
-inline const std::vector<Division>& divisions()
-{
-    static const std::vector<Division> list {
-        { "1/32", 0.125f }, { "1/16T", 1.0f / 6 }, { "1/16", 0.25f }, { "1/16.", 0.375f }, { "1/8T", 1.0f / 3 }, { "1/8", 0.5f }, { "1/8.", 0.75f },
-        { "1/4T", 2.0f / 3 }, { "1/4", 1 }, { "1/4.", 1.5f }, { "1/2T", 4.0f / 3 }, { "1/2", 2 }, { "1/2.", 3 }, { "1/1", 4 }, { "2/1", 8 },
-    };
-    return list;
-}
-
-inline juce::StringArray divisionNames()
-{
-    juce::StringArray names;
-    for (auto& d : divisions()) names.add (d.name);
-    return names;
-}
-
-//==============================================================================
 /** A note length for a synced time: its name, and its length in beats (quarter notes) or, for
     the bars, in bars. "." is dotted, "T" triplet (3 in the time of 2: "1/16T" is the "1/24"),
     "Q" quintuplet (5 in the time of 4) and "S" septuplet (7 in the time of 4). */
@@ -370,7 +346,8 @@ struct NoteValue
     bool bars = false;
 };
 
-/** Every note length a synced time can take, shortest first. Saved songs keep the index, so the
+/** Every note length a synced time can take, shortest first: the one list of musical divisions
+    the engine's built-in effects and GrooveKit's plugins share. Saved songs keep the index, so the
     list only ever grows at its end. */
 inline const std::vector<NoteValue>& noteValues()
 {
@@ -407,6 +384,76 @@ inline int findNote (const juce::String& name)
     return noteNames().indexOf (name == "2/1" ? juce::String ("2 bars") : name);
 }
 
+/** A note value from any way of writing it, or -1: its name ("1/8.", "1/16T", "2 bars"), the
+    counting name of a tuplet (1/n for any n: "1/24" is 1/16T, "1/12" 1/8T, "1/48" 1/32T, "1/20"
+    1/16Q, "1/28" 1/16S), words ("1/8 dotted", "1/16 triplet", "1/4 quintuplet", "1/8 septuplet",
+    "1 bar", "bar"), "d" or "t" for dotted and triplet, "n/1" for n bars, any case and spacing. */
+inline int parseNote (const juce::String& text)
+{
+    auto t = text.trim().toLowerCase().replace ("dotted", ".").replace ("triplet", "t").replace ("quintuplet", "q")
+                 .replace ("septuplet", "s").removeCharacters (" _-");
+
+    if (t.isEmpty())
+        return -1;
+
+    // Bars: "2 bars", "1bar", "bar", "4/1".
+    if (t.endsWith ("bars") || t.endsWith ("bar"))
+    {
+        const auto count = t.upToFirstOccurrenceOf ("bar", false, false);
+
+        if (! count.containsOnly ("0123456789"))   // "1/2 bar", "1.5 bars"
+            return -1;
+
+        const auto n = count.isEmpty() ? 1 : count.getIntValue();
+        return n == 1 ? findNote ("1/1") : findNote (juce::String (n) + " bars");
+    }
+
+    if (! t.startsWith ("1/"))
+    {
+        if (t.endsWith ("/1") && t.dropLastCharacters (2).containsOnly ("0123456789"))
+            return t == "1/1" ? findNote ("1/1") : findNote (t.dropLastCharacters (2) + " bars");
+
+        return -1;
+    }
+
+    auto rest = t.substring (2);
+    auto factor = 1.0;
+
+    if (rest.endsWith (".") || rest.endsWith ("d"))   { factor = 1.5; rest = rest.dropLastCharacters (1); }
+    else if (rest.endsWith ("t"))                     { factor = 2.0 / 3; rest = rest.dropLastCharacters (1); }
+    else if (rest.endsWith ("q"))                     { factor = 4.0 / 5; rest = rest.dropLastCharacters (1); }
+    else if (rest.endsWith ("s"))                     { factor = 4.0 / 7; rest = rest.dropLastCharacters (1); }
+
+    if (rest.isEmpty() || ! rest.containsOnly ("0123456789"))
+        return -1;
+
+    const auto beats = 4.0 / rest.getIntValue() * factor;
+    const auto& list = noteValues();
+
+    for (size_t i = 0; i < list.size(); ++i)
+        if (! list[i].bars && std::abs (list[i].length - beats) < 1.0e-9)
+            return static_cast<int> (i);
+
+    return -1;
+}
+
+/** A tuplet's counting name ("1/24" for 1/16T, "1/20" for 1/16Q), or empty for the others. */
+inline juce::String countingName (int index)
+{
+    const auto& list = noteValues();
+
+    if (index < 0 || index >= static_cast<int> (list.size()) || list[static_cast<size_t> (index)].bars)
+        return {};
+
+    const juce::String name (list[static_cast<size_t> (index)].name);
+
+    if (! (name.endsWithChar ('T') || name.endsWithChar ('Q') || name.endsWithChar ('S')))
+        return {};
+
+    const auto n = juce::roundToInt (4.0 / list[static_cast<size_t> (index)].length);
+    return std::abs (4.0 / n - list[static_cast<size_t> (index)].length) < 1.0e-9 ? "1/" + juce::String (n) : juce::String();
+}
+
 /** A note length in beats (quarter notes), with bars as long as the time signature makes them. */
 inline double noteBeats (int index, double beatsPerBar = 4)
 {
@@ -419,6 +466,55 @@ inline double noteBeats (int index, double beatsPerBar = 4)
 inline double noteSeconds (int index, double bpm, double beatsPerBar = 4)
 {
     return noteBeats (index, beatsPerBar) * 60.0 / std::max (1.0, bpm);
+}
+
+/** The older list of divisions some plugins keep for their saved settings (Sextet's delay and
+    LFOs, Echo's first "Division"): names only, their lengths from noteValues(), with "2/1" for
+    two bars. */
+struct Division
+{
+    const char* name;
+    float beats;
+};
+
+inline const std::vector<Division>& divisions()
+{
+    static const auto list = []
+    {
+        std::vector<Division> l;
+
+        for (const auto* name : { "1/32", "1/16T", "1/16", "1/16.", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2T", "1/2", "1/2.", "1/1", "2/1" })
+            l.push_back ({ name, static_cast<float> (noteBeats (findNote (name))) });
+
+        return l;
+    }();
+
+    return list;
+}
+
+inline juce::StringArray divisionNames()
+{
+    juce::StringArray names;
+    for (auto& d : divisions()) names.add (d.name);
+    return names;
+}
+
+//==============================================================================
+/** The slowest tempo a song can have (the project schema's minimum). */
+constexpr double slowestBpm = 20;
+
+/** How much a delay line holds, in seconds, for times that follow the tempo: every note value up
+    to a bar fits at the slowest tempo (a bar at 20 BPM is 12 s), and two bars from 24 BPM up, eight
+    bars from 96 BPM up. A longer synced time is held at this; the parameters' descriptions say so.
+    Buffers are prepared for it plus a little, at any sample rate. */
+constexpr double maxDelaySeconds = 20;
+
+/** A time that may follow the tempo: note value `noteIndex` (into noteValues()) at the tempo and
+    bar length where the block plays, or, for -1, `freeSeconds`; held at most at `longest`. */
+inline double syncedSeconds (int noteIndex, double freeSeconds, double bpm, double beatsPerBar, double longest = maxDelaySeconds)
+{
+    const auto seconds = noteIndex >= 0 ? noteSeconds (noteIndex, bpm, beatsPerBar) : freeSeconds;
+    return std::min (longest, std::max (0.0, seconds));
 }
 
 
@@ -542,6 +638,68 @@ struct SongPosition
     double bpm = 120;           // the tempo there
     double beatsPerBar = 4;
     bool playing = false;
+};
+
+/** Where the host's play head says this block plays: the tempo there (120 if it gives none), the
+    bar's length in quarter notes and, while playing, the position. GrooveKit's plugins read it
+    every block, so their synced times follow the song's tempo and its changes. */
+inline SongPosition hostPosition (juce::AudioPlayHead* head)
+{
+    SongPosition song;
+
+    if (head == nullptr)
+        return song;
+
+    if (auto position = head->getPosition())
+    {
+        if (auto bpm = position->getBpm(); bpm && *bpm > 0)
+            song.bpm = std::max (1.0, *bpm);
+
+        if (auto signature = position->getTimeSignature(); signature && signature->denominator > 0)
+            song.beatsPerBar = signature->numerator * 4.0 / signature->denominator;
+
+        if (auto ppq = position->getPpqPosition(); ppq && position->getIsPlaying())
+        {
+            song.beats = *ppq;
+            song.playing = true;
+        }
+    }
+
+    return song;
+}
+
+/** A delay time in samples that follows its target: straight to it when the delay starts (or
+    playback starts or jumps), so the first repeat is on time, and gliding there over a few tens
+    of milliseconds when it changes, like a tape machine's heads, so it doesn't click. */
+struct DelayTime
+{
+    double current = 0, target = 0, coefficient = 0.001;
+    bool fresh = true;
+
+    void prepare (double sampleRate, double glideMs = 80)  { coefficient = 1 - std::exp (-1000.0 / (glideMs * sampleRate)); fresh = true; }
+    void reset()                                            { fresh = true; }
+
+    /** Once a block: where it should be; jump to go there at once. */
+    void set (double samples, bool jump = false)
+    {
+        target = samples;
+
+        if (fresh || jump)
+            current = samples;
+
+        fresh = false;
+    }
+
+    /** In doubles, so it arrives: a float would stop short of a long time by a fraction of a sample. */
+    float next()
+    {
+        current += coefficient * (target - current);
+
+        if (std::abs (target - current) < 1.0e-4)
+            current = target;
+
+        return static_cast<float> (current);
+    }
 };
 
 /** The phase (0-1) a cycle of cycleBeats is at, at a position in beats, plus an offset in

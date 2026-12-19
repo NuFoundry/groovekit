@@ -128,10 +128,20 @@ namespace
         { "highFreq", "band7Freq" }, { "highGainDb", "band7GainDb" }, { "highQ", "band7Q" },
     };
 
+    /** The delay's first `sync` list (off, 1/32, 1/16, 1/16., 1/8T, 1/8, 1/8., 1/4T, 1/4, 1/4.,
+        1/2, 1/1) became `note`, an index into off and every note value: where each went. */
+    constexpr int delayNotes[] { 0, 5, 10, 13, 12, 15, 18, 17, 20, 22, 23, 26 };
+
+    double delayNoteFor (double oldSync)
+    {
+        return delayNotes[std::clamp (static_cast<int> (std::lround (oldSync)), 0, 11)];
+    }
+
     bool upgradeEffects (Json& doc)
     {
         bool changed = false;
         std::set<std::pair<std::string, std::string>> eqs;   // insert, effect
+        std::set<std::pair<std::string, std::string>> delays;   // with the first sync
 
         if (doc.contains ("mixer") && doc["mixer"].contains ("inserts"))
         {
@@ -149,6 +159,15 @@ namespace
                     {
                         effect["params"]["rate"] = 0.01;
                         changed = true;
+                    }
+
+                    // Any delay: one left at its defaults saves no params, but its automation may name sync.
+                    if (effect.value ("type", "") == "builtin" && effect.value ("kind", "") == "delay")
+                    {
+                        delays.insert ({ insert.value ("id", ""), effect.value ("id", "") });
+
+                        if (effect.contains ("params") && upgradeBuiltinParams ("delay", effect["params"]))
+                            changed = true;
                     }
 
                     if (effect.value ("type", "") != "builtin" || effect.value ("kind", "") != "eq")
@@ -181,6 +200,19 @@ namespace
                     continue;
 
                 auto& t = clip["target"];
+
+                // Automation of the delay's first sync drives its note, each point's index moved.
+                if (t.value ("scope", "") == "effect" && t.value ("param", "") == "sync" && delays.contains ({ t.value ("insert", ""), t.value ("effect", "") }))
+                {
+                    t["param"] = "note";
+
+                    if (clip.contains ("points"))
+                        for (auto& point : clip["points"])
+                            if (point.contains ("value") && point["value"].is_number())
+                                point["value"] = delayNoteFor (point["value"].get<double>());
+
+                    changed = true;
+                }
 
                 if (t.value ("scope", "") == "effect" && eqs.contains ({ t.value ("insert", ""), t.value ("effect", "") }))
                 {
@@ -555,6 +587,38 @@ namespace
                     clip.erase ("track");
                 }
     }
+}
+
+bool upgradeBuiltinParams (const std::string& kind, Json& params)
+{
+    // The delay's sync was an index into twelve note values; note indexes them all.
+    if (kind != "delay" || ! params.is_object() || ! params.contains ("sync") || params.contains ("note"))
+        return false;
+
+    if (params["sync"].is_number())
+        params["note"] = delayNoteFor (params["sync"].get<double>());
+
+    params.erase ("sync");
+    return true;
+}
+
+bool hasOldBuiltinParams (const Json& doc)
+{
+    // A delay's params, or automation of a delay, naming the first sync.
+    if (doc.contains ("mixer") && doc["mixer"].contains ("inserts"))
+        for (auto& insert : doc["mixer"]["inserts"])
+            if (insert.contains ("effects"))
+                for (auto& effect : insert["effects"])
+                    if (effect.value ("kind", "") == "delay" && effect.contains ("params") && effect["params"].contains ("sync"))
+                        return true;
+
+    if (doc.contains ("playlist") && doc["playlist"].contains ("clips"))
+        for (auto& clip : doc["playlist"]["clips"])
+            if (clip.value ("type", "") == "automation" && clip.contains ("target") && clip["target"].value ("scope", "") == "effect"
+                && clip["target"].value ("param", "") == "sync")
+                return true;
+
+    return false;
 }
 
 bool migrateProject (Json& doc)

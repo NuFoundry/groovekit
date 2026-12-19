@@ -178,6 +178,42 @@ describe.skipIf(!existsSync(enginePath))("MCP tools against a running engine", (
     expect(r.value.next).toContain("go on without it");
   }, 40_000);
 
+  it("sets the delay and reverb in note values by name, reads their times back, automates them and renders on the note", async () => {
+    const delay = { type: "builtin", id: "d", kind: "delay", mix: 1, params: { note: "1/8.", feedback: 0, lowCut: 20, highCut: 20000 } };
+    const reverb = { type: "builtin", id: "r", kind: "reverb", mix: 0.2, params: { type: "plate", preDelayNote: "1/32", decayNote: "1 bar" } };
+    const edit = await call("edit_project", {
+      commands: [
+        { type: "addChannel", channel: { id: "blip", instrument: { type: "sampler", layers: [{ id: "l", sample: join(fixtures, "beep.wav"), pitchTracking: false }] } } },
+        { type: "addPattern", pattern: { id: "one", notes: [{ channel: "blip", start: 0, length: 240, velocity: 127 }] } },
+        { type: "addClip", clip: { type: "pattern", id: "b1", row: 0, start: 0, length: 3840, pattern: "one" } },
+        { type: "addEffect", insert: "master", effect: delay },
+        { type: "addInsert", insert: { id: "space", effects: [reverb] } },
+        { type: "addClip", clip: { type: "automation", id: "fb", row: 1, start: 0, length: 3840,
+          target: { scope: "effect", insert: "master", effect: "d", param: "feedback" }, points: [{ time: 0, value: 0 }, { time: 3840, value: 0 }] } },
+      ],
+    });
+    expect(edit.error).toBeUndefined();
+
+    // Stored as the index the name stands for; read back in ms at the song's tempo.
+    expect((await call("get_project", { path: "/mixer/inserts/0/effects/0/params/note" })).value).toBe(18);
+    const inserts = (await call("get_summary")).value.mixer;
+    expect(inserts[0].effects[0].times).toEqual({ note: "1/8.", delayMs: 375 });
+    expect(inserts.find((i: { id: string }) => i.id === "space").effects[0].times).toEqual({ preDelayNote: "1/32", preDelayMs: 62.5, decayNote: "1/1", decayMs: 2000 });
+
+    // A note by its counting name, and a name it doesn't have.
+    expect((await call("edit_project", { commands: [{ type: "updateEffect", insert: "master", effect: "d", changes: { params: { note: "1/24" } } }] })).error).toBeUndefined();
+    expect((await call("get_summary")).value.mixer[0].effects[0].times.note).toBe("1/16T");
+    expect((await call("edit_project", { commands: [{ type: "updateEffect", insert: "master", effect: "d", changes: { params: { note: "16 bars" } } }] })).error).toContain("note");
+    await call("edit_project", { commands: [{ type: "updateEffect", insert: "master", effect: "d", changes: { params: { note: "1/8 dotted" } } }] });
+
+    // Only the repeat is heard: a dotted eighth after the beep at 120 BPM.
+    const render = await call("render", { endBar: 2 });
+    const onsets = render.value.analysis.onsets as number[];
+    expect(Math.abs(onsets[0] - 0.375)).toBeLessThan(0.003);
+
+    await call("undo", { steps: 3 });
+  });
+
   it("reports command errors without changing anything", async () => {
     const result = await call("edit_project", { commands: [{ type: "updateChannel", channel: "ghost", changes: { volumeDb: -3 } }] });
     expect(result.error).toContain('no channel "ghost"');

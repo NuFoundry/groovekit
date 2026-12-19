@@ -5,20 +5,11 @@ import { useEngine } from "@/state/engine";
 import { useCatalogue } from "@/lib/catalogue";
 import { Knobs, useParams, type EditorProps } from "./editors";
 import { font, useCanvas, useGlide } from "./live";
+import { noteBeats } from "./notes";
 
 const H = 210, RESPONSE = 150;
 const LO = 20, HI = 20000, TOP_DB = 12, FLOOR_DB = -30;
 const SR = 48000;
-
-/** Note lengths in beats (quarter notes), by name, as the engine has them (gkp::dsp::noteValues). */
-function noteBeats(name: string, beatsPerBar = 4) {
-  const bars = name.match(/^(\d+) bars?$/);
-  if (bars) return Number(bars[1]) * beatsPerBar;
-  const m = name.match(/^1\/(\d+)([.TQS]?)$/);
-  if (!m) return 4;
-  const straight = 4 / Number(m[1]);
-  return { ".": straight * 1.5, T: (straight * 2) / 3, Q: (straight * 4) / 5, S: (straight * 4) / 7 }[m[2]] ?? straight;
-}
 
 /** The engine's level match (effects::PhaserCore::levelMatch). */
 function levelMatch(f: number) {

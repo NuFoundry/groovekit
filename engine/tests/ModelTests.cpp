@@ -347,7 +347,7 @@ TEST_CASE ("Schema 1 effects carry over to the new EQ, reverb and delay")
 
     auto& echo = std::get<BuiltinEffect> (effects[2]);
     CHECK (echo.mix == 0.3);
-    CHECK (echo.params.at ("sync") == 0);
+    CHECK (echo.params.at ("note") == 0);
     CHECK (echo.params.at ("timeMs") == 300);
     CHECK (echo.params.at ("feedback") == 50);
 

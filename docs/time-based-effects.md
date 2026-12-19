@@ -221,7 +221,7 @@ them); presets are chosen by name.
   dotted (`.`) and triplet (`T`), quintuplets (`Q`) and septuplets (`S`) for 1/16, 1/8 and 1/4,
   and 2, 4 and 8 bars (as long as the time signature makes a bar). `noteSeconds` gives a length at a
   tempo; `findNote` finds one by name (the older list's "2/1" is two bars). Indices are stored in
-  songs, so the list only grows at its end. The engine's built-in effects don't use it yet (#53).
+  songs, so the list only grows at its end. The engine's built-in effects use it too (section 5).
 - `PitchShifter` (two crossfaded read heads; a ratio of -1 reverses), `Bell` (peaking biquad),
   `Allpass::processExact` (a true all-pass, safe inside a feedback loop; `process` lifts some
   frequencies a little and stays as it was for the sounds that use it) and `flush` (no denormals in
@@ -309,9 +309,82 @@ pitch and 16 filtered taps about 1.8%; Chamber at its defaults about 0.9%, Shimm
 decay by frequency, both bells, mono bass and reverse about 1%.
 
 Not done here: a listening test for metallic ringing at long decays (#60); clicks when an
-algorithm, character, routing or drive curve is switched while playing (they change at once);
-Simple Delay and Simple Reverb (#57, #58); the built-in effects' timing (#55) and the shared list
-in the engine (#53, #54); the agent setting times by name and reading back ms, and its MCP tests (#56).
+algorithm, character, routing or drive curve is switched while playing (they change at once).
+Section 5 covers the rest.
+
+## 5. Built: the shared pieces, Delay and Reverb, and the agent
+
+December 2026: #53, #54, #55, #57, #58 and #56. The built-in delay and reverb keep their kinds
+(`delay`, `reverb`) and are shown as Delay and Reverb.
+
+### Shared (`plugins/common/Dsp.h`)
+
+- `noteValues()` is the one list of note values (the engine's effects use it now). `parseNote`
+  reads any way of writing one: the name ("1/8.", "1/16T", "2 bars"), a tuplet's counting name
+  (1/n: "1/24" is 1/16T, "1/12" 1/8T, "1/48" 1/32T, "1/20" 1/16Q), words ("1/8 dotted",
+  "1/16 triplet", "1 bar"), "n/1" for n bars. `countingName` gives a tuplet's. The older 15-entry
+  `divisions()` that Sextet and Echo's first "Division" keep takes its lengths from the list.
+- Index rule: songs store indices, so the list only grows at its end; a note parameter's choices
+  are "off" and then the list's first `timeNoteCount` (1/64 to 8 bars), its value the index plus
+  one.
+- Buffer rule: `maxDelaySeconds` is 20 s, so every note up to a bar fits at the slowest tempo
+  (20 BPM: a bar is 12 s), two bars from 24 BPM, eight bars from 96 BPM; longer synced times are
+  held at 20 s and the parameter descriptions say so. `syncedSeconds` gives a time (a note at a
+  tempo, or free) within it.
+- `DelayTime`: a delay time that starts on its value (and jumps there when playback starts or
+  seeks) and glides to a new one (80 ms, tape-like repitch), in doubles so it arrives exactly.
+  Echo keeps its own glide, crossfade and jump modes.
+- `hostPosition`: the play head read every block (tempo, bar length, position) that Echo and
+  Chamber share. The engine's effects read the Edit's tempo sequence where each block plays
+  (`EffectPlugin::blockTiming`), and the sampler's synced LFOs now do too.
+
+### Delay (kind `delay`)
+
+| Parameter | Range, default | What it does |
+|---|---|---|
+| `note` | off, 1/64T ... 8 bars; 1/8. | The time as a note value at the tempo where the block plays; off uses `timeMs`. Was `sync` (12 choices): songs, their automation and user presets are moved on load (`model::upgradeBuiltinParams`) |
+| `timeMs` | 1-4000 ms, 250 | Free time |
+| `feedback`, `pingPong`, `lowCut`, `highCut`, `width` | as before | |
+| `duck` | 0-100%, 0 | The repeats duck under the input (5 ms attack, 250 ms release) |
+
+Ten presets: the five before (moved to `note`) and 1/16 triplet, 1/8 triplet bounce, Dub throw,
+Ducked 1/8 dotted, Half-bar wash.
+
+### Reverb (kind `reverb`)
+
+| Parameter | Range, default | What it does |
+|---|---|---|
+| `type` | hall, room, plate, chamber; hall | Hall is the network as it was. Room: lines at 55%, strong early reflections. Plate: lines at 45%, longer input smear, diffusion at least 85%, no reflections. Chamber: lines at 75%, lighter reflections |
+| `highCut` | 1-20 kHz, 20 kHz (off) | Low-pass on the tail |
+| `preDelayNote` | off, 1/64T ... 8 bars; off | Pre-delay as a note value (held at 2 s); off uses `preDelayMs` |
+| `decayNote` | off ...; off | The tail falls 60 dB within the note; off uses `decay` |
+| `duck` | 0-100%, 0 | The tail ducks under the input |
+
+Twelve presets: the five before and Room, Chamber, Snare plate, Vocal hall, Synced 1/16
+pre-delay, Tail of a bar, Ducked plate.
+
+### Agent
+
+Commands (`execute`, so `edit_project`) take choice parameters of built-in effects by name:
+`effects::resolveNamedParams` turns "1/8.", "1/24", "2 bars", "plate", "on" into indices in
+addEffect, addInsert and updateEffect, and refuses names that aren't a choice (or notes longer
+than offered). `get_summary` gives each delay's and reverb's `times` in ms at the song's tempo,
+with their notes by name (and `...Held` when a time is held at its longest). The agent's
+instructions say when to take the simple or the complex ones. Every parameter is automatable.
+
+### Tests
+
+`engine/tests/DelayReverbTests.cpp`: parsing of every note name and counting name, seconds at
+60, 90, 120 and 140 BPM, the buffer rule, the glide; the Delay's first repeat on 1/8., 1/16T, 1/4
+and 1/2. at 90 and 140 BPM (within two samples, from the first block) and in a rendered song with
+its note given by name; the Delay and Echo following a tempo change in a rendered song (Echo
+through the host's play head); ducking; sample rates 44.1 to 192 kHz; no click when the note
+changes; the output at old settings matching the earlier code's for both effects; the Reverb's
+synced pre-delay and decay at two tempos, every type dying away, ducking and high cut; no NaN,
+infinity or denormal at any setting; every parameter automatable, presets, bypass, times read
+back, names resolved; an old song with `sync` and its automation and an old user preset.
+`mcp/test/tools.test.ts`: the agent inserts both, sets notes by name, reads the times back,
+automates a parameter and renders the repeat on its note.
 
 ## Sources
 
