@@ -12,7 +12,7 @@ namespace
 {
     std::vector<gkp::PadEffectEditor::Page> chamberPages()
     {
-        const auto notes = gkp::dsp::noteNames();
+        const auto notes = gkp::dsp::noteNames (gkp::dsp::timeNoteCount);
         return {
             { "Space",
               { { id::decay, "Decay" }, { id::size, "Size" }, { id::predelay, "Pre-delay" }, { id::damping, "Damping" },

@@ -28,6 +28,7 @@ target_sources(gk_engine PRIVATE
     src/effects/Saturation.cpp
     src/effects/Shapers.cpp
     src/effects/StereoPlugin.cpp
+    src/effects/Sweeps.cpp
     src/guides/Guides.cpp
     src/library/Classifier.cpp
     src/library/SampleFeatures.cpp
@@ -126,6 +127,13 @@ if(WIN32)
 endif()
 set_source_files_properties("${guides_cpp}" src/plugins/WindowOrder.mm src/plugins/WindowOrder.cpp src/platform/Platform.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 gk_optimise_third_party()
+
+# The phaser's and flanger's per-sample DSP, optimised even in Debug (as the plugins' DSP is in the
+# tests), so the tests run quickly and their CPU check measures what plays; not with MSVC, whose
+# Debug run-time checks don't go with optimisation.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT MSVC)
+    set_source_files_properties(src/effects/Sweeps.cpp PROPERTIES COMPILE_OPTIONS "-O2" SKIP_PRECOMPILE_HEADERS ON)
+endif()
 
 # The heavy headers every engine file includes, compiled once: Tracktion (with JUCE) and JSON.
 target_precompile_headers(gk_engine PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:<tracktion_engine/tracktion_engine.h>>" "$<$<COMPILE_LANGUAGE:CXX>:<nlohmann/json.hpp>>")

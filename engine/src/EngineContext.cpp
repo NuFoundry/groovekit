@@ -8,6 +8,7 @@
 #include "effects/Saturation.h"
 #include "effects/Shapers.h"
 #include "effects/StereoPlugin.h"
+#include "effects/Sweeps.h"
 #include "mixer/EffectMix.h"
 #include "mixer/FaderPlugin.h"
 #include "mixer/LimiterPlugin.h"
@@ -111,6 +112,8 @@ EngineContext::EngineContext (Options options) : impl (std::make_unique<Impl> (o
     plugins.createBuiltInType<effects::DuckPlugin>();
     plugins.createBuiltInType<effects::ClipperPlugin>();
     plugins.createBuiltInType<effects::StereoPlugin>();
+    plugins.createBuiltInType<effects::PhaserPlugin>();
+    plugins.createBuiltInType<effects::FlangerPlugin>();
     plugins.createBuiltInType<mixer::EffectMixTap>();
     plugins.createBuiltInType<mixer::EffectMixBlend>();
     plugins.createBuiltInType<MidiClockPlugin>();

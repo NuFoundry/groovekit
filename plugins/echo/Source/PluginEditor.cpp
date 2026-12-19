@@ -10,7 +10,7 @@ namespace
 
     std::vector<Page> echoPages()
     {
-        const auto notes = gkp::dsp::noteNames();
+        const auto notes = gkp::dsp::noteNames (gkp::dsp::timeNoteCount);
         std::vector<Page> list {
             { "Delay",
               { { id::freeMs, "Time" }, { id::ratio, "Ratio" }, { id::feedbackLevel, "Feedback" }, { id::crossfeed, "Crossfeed" },

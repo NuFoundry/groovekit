@@ -130,7 +130,23 @@ namespace
   ],
   "phaser": [
     { "name": "Slow sweep", "params": { "depth": 5, "rate": 0.2, "feedback": 0.6 } },
-    { "name": "Fast", "params": { "depth": 4, "rate": 2, "feedback": 0.5 } }
+    { "name": "Fast", "params": { "depth": 4, "rate": 2, "feedback": 0.5 } },
+    { "name": "Classic four-stage", "params": { "rate": 0.5, "depth": 4, "frequency": 200, "feedback": 0.5, "stages": 1 } },
+    { "name": "Resonant half bar", "params": { "sync": 23, "depth": 5, "frequency": 150, "feedback": 0.8, "stages": 1 } },
+    { "name": "Deep twelve-stage", "params": { "sync": 26, "depth": 6, "frequency": 80, "feedback": 0.6, "stages": 4 } },
+    { "name": "Stereo pad sweep", "params": { "sync": 28, "depth": 5, "frequency": 150, "feedback": 0.5, "stages": 2, "stereo": 90 } },
+    { "name": "Hat ripple", "params": { "sync": 10, "depth": 2, "frequency": 2000, "feedback": 0.5, "stages": 1, "lowCut": 1000 } },
+    { "name": "Bar swell", "params": { "sync": 26, "depth": 6, "frequency": 100, "feedback": -0.7, "stages": 2 } }
+  ],
+  "flanger": [
+    { "name": "Jet sweep", "params": { "sync": 28, "delayMs": 1, "depth": 4, "feedback": 75 } },
+    { "name": "Subtle shimmer", "params": { "sync": 26, "delayMs": 2, "depth": 2, "feedback": 20 }, "mix": 0.5 },
+    { "name": "Tape flange", "params": { "sync": 29, "delayMs": 1, "depth": 3, "feedback": 0, "throughZero": 1, "stereo": 0 } },
+    { "name": "Hollow", "params": { "sync": 26, "delayMs": 1, "depth": 3, "feedback": -70 } },
+    { "name": "Metallic", "params": { "sync": 26, "delayMs": 0.3, "depth": 3, "feedback": 85 } },
+    { "name": "Drum bus", "params": { "sync": 23, "delayMs": 1, "depth": 3, "feedback": 40, "lowCut": 150 }, "mix": 0.6 },
+    { "name": "Wide stereo", "params": { "sync": 26, "delayMs": 1, "depth": 3, "feedback": 50, "stereo": 180 } },
+    { "name": "Riser", "params": { "sync": 30, "delayMs": 0.5, "depth": 6, "feedback": 60 } }
   ],
   "distortion": [
     { "name": "Warm saturation", "params": { "type": 0, "driveDb": 6, "tone": 12000, "outputDb": -3 } },

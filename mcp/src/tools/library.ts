@@ -118,7 +118,7 @@ export function registerLibraryTools({ server, engine }: Tools) {
   server.registerTool(
     "list_effects",
     {
-      description: "Built-in effects (eq, compressor, multiband, limiter, reverb, delay, phaser, chorus, distortion, exciter, bitcrusher, stereo, lowpass, highpass) with every parameter's id, unit, range, default, choices (for parameters that pick an option by index) and whether it can be automated; defaultMix is where a new one's mix usually starts; presets are starting points (copy their params, and mix, into the effect).",
+      description: "Built-in effects (eq, compressor, multiband, limiter, reverb, delay, phaser (the Simple Phaser), flanger (the Simple Flanger), chorus, distortion, exciter, bitcrusher, stereo, lowpass, highpass) with every parameter's id, unit, range, default, choices (for parameters that pick an option by index) and whether it can be automated; defaultMix is where a new one's mix usually starts; presets are starting points (copy their params, and mix, into the effect).",
       annotations: { readOnlyHint: true },
     },
     () => attempt(() => engine.call("listEffects"))

@@ -2,6 +2,8 @@
 
 #include "BuiltinEffects.h"
 
+#include "common/Dsp.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 namespace gk::effects
@@ -39,8 +41,26 @@ protected:
     /** The current value of a choice parameter, as an index into its choices. */
     int choice (size_t index) const     { return juce::roundToInt (value (index)); }
 
+    /** Where the song is at the start of a block (beats from the tempo sequence, so tempo
+        changes are followed, the tempo and the bar there), whether it plays, its time in seconds,
+        and whether it jumped there (playback started, a seek or a loop) rather than playing on
+        from the last block. For effects that move with the song. The audio thread. */
+public:
+    struct BlockTiming
+    {
+        gkp::dsp::SongPosition song;
+        double seconds = 0;
+        bool jumped = false;
+    };
+
+protected:
+    BlockTiming blockTiming (const tracktion::PluginRenderContext&);
+
 private:
     std::vector<tracktion::AutomatableParameter::Ptr> parameters;
+    std::unique_ptr<tracktion::tempo::Sequence::Position> tempoPosition;
+    double expectedStart = -1;
+    bool wasPlaying = false;
     std::vector<std::unique_ptr<juce::CachedValue<float>>> values;
 };
 

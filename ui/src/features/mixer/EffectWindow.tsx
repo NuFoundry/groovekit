@@ -10,6 +10,7 @@ import { ExciterEditor } from "@/features/effects/ExciterEditor";
 import { ClipperEditor, DuckEditor } from "@/features/effects/ShaperEditors";
 import { MultibandEditor } from "@/features/effects/MultibandEditor";
 import { StereoEditor } from "@/features/effects/StereoEditor";
+import { FlangerEditor, PhaserEditor } from "@/features/effects/SweepEditors";
 import { ParamKnob } from "@/features/effects/params";
 import { PresetMenu } from "@/features/effects/PresetMenu";
 import { useCatalogue } from "@/lib/catalogue";
@@ -27,6 +28,8 @@ const EDITORS: Partial<Record<string, (props: { insert: Insert; effect: BuiltinE
   delay: (props) => <DelayEditor {...props} />,
   reverb: (props) => <ReverbEditor {...props} />,
   chorus: (props) => <ChorusEditor {...props} />,
+  phaser: (props) => <PhaserEditor {...props} />,
+  flanger: (props) => <FlangerEditor {...props} />,
   distortion: (props) => <DistortionEditor {...props} />,
   compressor: (props) => <CompressorEditor {...props} />,
   multiband: (props) => <MultibandEditor {...props} />,

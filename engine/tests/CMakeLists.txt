@@ -12,6 +12,7 @@ add_executable(gk_tests
     MapsTests.cpp
     MixTests.cpp
     ModelTests.cpp
+    ModulationTests.cpp
     PluginTests.cpp
     PresetTests.cpp
     RenderTests.cpp

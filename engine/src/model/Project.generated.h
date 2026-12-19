@@ -451,6 +451,7 @@ enum class BuiltinEffectKind
     reverb,
     delay,
     phaser,
+    flanger,
     chorus,
     distortion,
     exciter,
@@ -473,6 +474,7 @@ inline const char* toString (BuiltinEffectKind v)
         case BuiltinEffectKind::reverb: return "reverb";
         case BuiltinEffectKind::delay: return "delay";
         case BuiltinEffectKind::phaser: return "phaser";
+        case BuiltinEffectKind::flanger: return "flanger";
         case BuiltinEffectKind::chorus: return "chorus";
         case BuiltinEffectKind::distortion: return "distortion";
         case BuiltinEffectKind::exciter: return "exciter";
@@ -501,6 +503,7 @@ inline void readValue (Reader& r, const Json& j, BuiltinEffectKind& out)
     if (s == "reverb") { out = BuiltinEffectKind::reverb; return; }
     if (s == "delay") { out = BuiltinEffectKind::delay; return; }
     if (s == "phaser") { out = BuiltinEffectKind::phaser; return; }
+    if (s == "flanger") { out = BuiltinEffectKind::flanger; return; }
     if (s == "chorus") { out = BuiltinEffectKind::chorus; return; }
     if (s == "distortion") { out = BuiltinEffectKind::distortion; return; }
     if (s == "exciter") { out = BuiltinEffectKind::exciter; return; }
