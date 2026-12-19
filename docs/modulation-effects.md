@@ -10,6 +10,48 @@ This is internal research, so it names other products where it compares features
 stay here: the README, the UI, the agent's instructions, code comments, preset names and the
 website never name other music software or hardware products (see `AGENTS.md`).
 
+## Status (19 December 2026)
+
+Phase 1 is built: the shared modulation pieces (#65), the Simple Phaser (#67) and the Simple
+Flanger (#68), with Paul's decisions of 19 December 2026 (names: Swirl for the complex phaser,
+Reel for the complex flanger; the built-in phaser may sound slightly different in old songs, see
+`CHANGELOG.md`; Swirl and Reel get a sidechain input, which needs plugin sidechain routing).
+Swirl (#69), Reel (#70), the plugin sidechain routing and agent control (#66) come next.
+Section 1 below describes the state before phase 1.
+
+Where the pieces are: everything in `plugins/common/Dsp.h` (`gkp::dsp`), which the engine's
+built-in effects and GrooveKit's plugins share. `lfoShape()` and `lfoShapeNames()` (ten shapes;
+the stateful `Lfo` uses them), `LockedPhase` and `lockedPhase()` (the sweep locked to the song's
+beats, free while stopped, gliding 15 ms on a start or seek), `SongPosition`, `noteBeats()` and
+the note values with 16 and 32 bars appended, `AllpassStage` and `AllpassStage2` (trapezoidal),
+`AllpassCascade`, `DelayLine::readCubic()` (the engine's `effects::DelayLine` is now this line),
+`EnvelopeFollower` and `LevelTrigger`, `StepSequence`, and `Oversampler` in
+`plugins/common/Oversampler.h`. The built-in effects get the song's beats and tempo each block
+from `EffectPlugin::blockTiming()` (the Edit's tempo sequence, so tempo changes are followed);
+the duck uses it too. The effects are in `engine/src/effects/Sweeps.cpp`, their tests in
+`engine/tests/ModulationTests.cpp`.
+
+Where the build differs from the proposal below, and why:
+
+- **Note values for Echo and Chamber stay at 30** (to 8 bars). Their "Note" choices are saved as a
+  share of the choice's range, so appending 16 and 32 bars to them would move every saved note.
+  The list itself has all 32; `noteNames (timeNoteCount)` gives the delays and reverbs their 30.
+- **Hat ripple's low cut is 1 kHz**, not 2 kHz: the low cut's range is 20 Hz to 1 kHz.
+- **The cubic delay line is -0.53 dB at 10 kHz** half-way between samples at 48 kHz, not within
+  0.5 dB: that is what any 4-point cubic gives there (its weights at half a sample are fixed). The
+  test checks 0.55 dB; linear loses about 2 dB.
+- **The flanger always delays the sound by 3 ms** (the through-zero headroom), not only with
+  through-zero on, so switching through-zero (or automating it) never changes the latency. In
+  through-zero the wet starts up to 3 ms ahead of the dry (at most `delayMs`) and sweeps through
+  zero to the same top as without it.
+- **Level matching** leans from the average gain towards the loudest point as feedback grows
+  (`PhaserCore::levelMatch`), so pink noise changes by under 0.2 dB at the defaults (phaser
+  +0.13 dB, flanger +0.31 dB) and full feedback stays under full scale with full-scale noise
+  (phaser about -13 dBFS, flanger about -7 dBFS peak). At high feedback both are quieter than
+  the dry sound.
+- **Measured CPU** (48 kHz, stereo, Apple silicon, best of three): Simple Phaser about 0.17% of
+  one core, Simple Flanger about 0.4%; the test checks 0.5%.
+
 ## 1. What we have today
 
 GrooveKit has one phaser and no flanger; the chorus can be pushed towards a flanger.

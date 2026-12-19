@@ -1,0 +1,44 @@
+# Changelog
+
+What changes between GrooveKit's versions, newest first. Sound changes to songs that already
+exist are always listed here.
+
+## Unreleased
+
+### New
+
+- **Simple Flanger** (built-in effect `flanger`): a short swept delay for jet sweeps, metallic
+  (positive feedback) or hollow (negative), with a through-zero switch for the tape flange's deep
+  cancel. The sweep runs in Hz or on a note value from 1/64 to 32 bars, locked to the song's bars
+  and following its tempo. Eight presets (Jet sweep, Subtle shimmer, Tape flange, Hollow, Metallic,
+  Drum bus, Wide stereo, Riser). It delays the sound by 3 ms, which the mixer compensates.
+- **Simple Phaser**: the built-in phaser is now GrooveKit's own. Every parameter can be automated,
+  the sweep can follow the song's tempo (sync on a note value, locked to the bars), and it gains
+  `frequency` (the bottom of the sweep), `stages` (2 to 12), `stereo` (an offset between the
+  sides' sweeps) and `lowCut` (lows stay dry); feedback can now be negative. Six new presets next
+  to the two it had.
+- Both effects have a window showing the notches (or the comb) over frequency moving with the
+  sweep, and the sweep against the beat grid.
+- Shared modulation pieces for the phasers and flangers to come: an LFO with ten shapes, a sweep
+  phase locked to the song's beats, trapezoidal all-pass stages, a cubic-interpolated delay line
+  (the engine's built-in effects now use the same one as GrooveKit's plugins), an envelope
+  follower with a trigger, a step modulator and an oversampler. Note values gain 16 and 32 bars
+  for the sweeps (Echo's and Chamber's choices stay as they were).
+- The duck now follows tempo changes in the song (it used to keep the tempo of the song's start).
+
+### Changed sound in existing songs
+
+Songs that use the phaser load into the Simple Phaser with the same `depth`, `rate` and
+`feedback`, and the new settings at defaults that match the old phaser (4 stages, the sweep from
+100 Hz up as a triangle in octaves, both sides together). They sound close, but not the same:
+
+- **Quieter, level-matched.** The old phaser added its sweep to the sound at full level, so
+  switching it on made the sound louder (about 4 to 5 dB on full-range material at its default
+  feedback, more at high feedback). The new one keeps the level: switching it on at the defaults
+  changes pink noise by under 0.2 dB. At high feedback it is clearly quieter than the old one was.
+- **The sweep starts in a different place.** The old sweep went on from wherever the last
+  playback left it; the new one starts at the bottom when the song starts, so every playback and
+  render is the same.
+- **Rate 0** held the old phaser still; the slowest rate is now 0.01 Hz (one sweep every 100 s),
+  and songs with rate 0 load with that.
+- The two sides were swept together before and still are by default (`stereo` 0).
