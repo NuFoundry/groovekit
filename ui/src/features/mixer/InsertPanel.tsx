@@ -2,7 +2,7 @@ import type { Effect, Insert, Project } from "@groovekit/schema/project";
 import { GripVertical, Plus, Power, Wand2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { IconButton, Knob } from "@/components/controls";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownSub, DropdownTrigger } from "@/components/menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuTrigger, Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownSub, DropdownTrigger } from "@/components/menu";
 import { createAutomation } from "@/features/playlist/automation";
 import { OWN_PLUGINS, PluginList, ownPlugins, usePlugins } from "@/features/rack/PluginPicker";
 import { effectNames, getCatalogue } from "@/lib/catalogue";
@@ -123,10 +123,32 @@ function EffectSlot({ doc, insert, effect, index, count }: { doc: Project; inser
         <ContextMenuItem disabled={index === 0} onSelect={() => void execute({ type: "moveEffect", insert: insert.id, effect: effect.id, index: index - 1 }, { label: "Move effect" })}>Move up</ContextMenuItem>
         <ContextMenuItem disabled={index === count - 1} onSelect={() => void execute({ type: "moveEffect", insert: insert.id, effect: effect.id, index: index + 1 }, { label: "Move effect" })}>Move down</ContextMenuItem>
         <ContextMenuItem onSelect={() => void createAutomation(doc, { scope: "effect", insert: insert.id, effect: effect.id, param: "mix" }, effect.mix ?? 1)}>Automate the mix</ContextMenuItem>
+        {effect.type === "plugin" && <KeyFrom doc={doc} insert={insert} effect={effect} />}
         <ContextMenuSeparator />
         <ContextMenuItem danger onSelect={() => void execute({ type: "removeEffect", insert: insert.id, effect: effect.id }, { label: `Remove ${name}` })}>Remove</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+/** What a plugin effect's sidechain input hears: another channel or insert (the kick driving a
+    sweep), or nothing. Channels that play audio clips key from their insert instead. */
+function KeyFrom({ doc, insert, effect }: { doc: Project; insert: Insert; effect: Effect }) {
+  const playsAudio = new Set(doc.playlist.clips.flatMap((c) => (c.type === "audio" ? [c.channel] : [])));
+  const sources = [
+    ...doc.channels.filter((c) => !playsAudio.has(c.id)).map((c) => ({ id: c.id, name: c.name || c.id })),
+    ...doc.mixer.inserts.filter((i) => i.id !== insert.id && i.id !== "master").map((i) => ({ id: i.id, name: insertName(i) })),
+  ];
+  const key = (sidechain: string | null, label: string) =>
+    void execute({ type: "updateEffect", insert: insert.id, effect: effect.id, changes: { sidechain } }, { label });
+
+  return (
+    <ContextMenuSub label={effect.sidechain ? `Sidechain: ${effect.sidechain}` : "Sidechain"}>
+      <ContextMenuItem onSelect={() => key(null, "No sidechain")}>None</ContextMenuItem>
+      {sources.map((s) => (
+        <ContextMenuItem key={s.id} onSelect={() => key(s.id, `Key from ${s.name}`)}>{s.id === effect.sidechain ? `${s.name} ✓` : s.name}</ContextMenuItem>
+      ))}
+    </ContextMenuSub>
   );
 }
 
