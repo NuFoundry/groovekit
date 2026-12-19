@@ -62,7 +62,7 @@ namespace
 }
 
 Editor::Editor (Processor& p)
-    : PadEffectEditor (p, "Echo", "delay", coral, echoPages(), echo::padParams, id::padX, id::padY),
+    : PadEffectEditor (p, "Echo Delay", "tape and dub on the tempo", coral, echoPages(), echo::padParams, id::padX, id::padY),
       processor (p)
 {
 }

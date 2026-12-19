@@ -29,9 +29,18 @@ export const OWN_PLUGINS: Record<string, string> = {
   "Groove-8": "analogue rhythm machine, the booming one",
   "Groove-9": "rhythm machine, the punchy one",
   "Groove-3": "acid bass line synth with slides and accents",
-  Chamber: "reverb",
-  Echo: "delay",
+  "Chamber Reverb": "rooms to endless washes",
+  "Echo Delay": "tape and dub on the tempo",
 };
+
+/** GrooveKit's own plugins that songs saved before have under an earlier name. */
+const RENAMED: Record<string, string> = { Echo: "Echo Delay", Chamber: "Chamber Reverb" };
+
+/** A plugin's name as shown now, for songs that saved one of GrooveKit's own under its earlier name. */
+export function pluginName(plugin: { uid: string; name: string; manufacturer?: string }) {
+  const now = RENAMED[plugin.name];
+  return now && (plugin.manufacturer ?? "GrooveKit") === "GrooveKit" && plugin.uid.startsWith(`VST3-${plugin.name}-`) ? now : plugin.name;
+}
 
 /** The scanned plugins that are GrooveKit's own, in menu order. */
 export function ownPlugins(plugins: PluginInfo[] | null) {

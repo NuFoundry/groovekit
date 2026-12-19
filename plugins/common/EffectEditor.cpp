@@ -125,7 +125,7 @@ void PadEffectEditor::resized()
 {
     auto r = getLocalBounds().reduced (10);
     auto header = r.removeFromTop (40);
-    header.removeFromLeft (200);
+    header.removeFromLeft (250);
     presets.setBounds (header.removeFromLeft (300).withSizeKeepingCentre (300, 28));
     r.removeFromTop (10);
 
@@ -220,10 +220,10 @@ void PadEffectEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (12, 14, 6, 22, 3);
     g.setColour (theme.fg);
     g.setFont (font (20, true));
-    g.drawText (title.toUpperCase(), 26, 8, 180, 24, juce::Justification::centredLeft);
+    g.drawText (title.toUpperCase(), 26, 8, 230, 24, juce::Justification::centredLeft);
     g.setColour (theme.faint);
     g.setFont (font (10));
-    g.drawText (subtitle, 27, 32, 200, 14, juce::Justification::centredLeft);
+    g.drawText (subtitle, 27, 32, 230, 14, juce::Justification::centredLeft);
 
     g.setColour (theme.panel);
     g.fillRoundedRectangle (controlsArea.toFloat().expanded (6, 4), 8);

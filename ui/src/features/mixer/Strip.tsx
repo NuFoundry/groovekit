@@ -5,6 +5,7 @@ import { Knob, ToggleChip } from "@/components/controls";
 import { Fader, Meter } from "@/components/fader";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/menu";
 import { effectNames } from "@/lib/catalogue";
+import { pluginName } from "@/features/rack/PluginPicker";
 import { cn } from "@/lib/cn";
 import { ColorSwatch } from "@/components/color";
 import { colorFor, formatDb, formatPan, insertName } from "@/lib/model";
@@ -16,7 +17,7 @@ import { execute, useEngine } from "@/state/engine";
 export function effectName(effect: Effect) {
   // The EQ that keeps a channel's part to its frequency range.
   if (effect.type === "builtin" && effect.kind === "eq" && effect.id === "slot") return "Slot EQ";
-  return effect.type === "builtin" ? effectNames[effect.kind] ?? effect.kind : effect.plugin.name;
+  return effect.type === "builtin" ? effectNames[effect.kind] ?? effect.kind : pluginName(effect.plugin);
 }
 
 /** A strip is drawn again only when its insert, place or selection changes; its meter, pan and
