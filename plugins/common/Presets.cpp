@@ -37,7 +37,7 @@ struct PresetProcessor::Alias : public juce::AudioProcessorValueTreeState::Liste
 
 PresetProcessor::PresetProcessor (const BusesProperties& buses, const juce::String& name, juce::AudioProcessorValueTreeState::ParameterLayout layout,
                                   const std::vector<Preset>& p, bool synth)
-    : AudioProcessor (buses), state (*this, nullptr, juce::Identifier (name), std::move (layout)), pluginName (name), presets (p), isSynth (synth)
+    : AudioProcessor (buses), state (*this, nullptr, juce::Identifier (name.removeCharacters (" ")), std::move (layout)), pluginName (name), presets (p), isSynth (synth)
 {
 }
 
