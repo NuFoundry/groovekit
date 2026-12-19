@@ -45,7 +45,7 @@ namespace
 }
 
 Editor::Editor (Processor& p)
-    : PadEffectEditor (p, "Swirl Phaser", "phaser", violet, sweepPages(), swirl::padParams, id::padX, id::padY),
+    : PadEffectEditor (p, "Swirl Phaser", "from four stages to endless sweeps", violet, sweepPages(), swirl::padParams, id::padX, id::padY),
       processor (p)
 {
 }

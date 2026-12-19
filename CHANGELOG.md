@@ -7,10 +7,10 @@ exist are always listed here.
 
 ### New
 
-- **Swirl Phaser**, GrooveKit's complex phaser (a plugin, like Echo and Chamber): classic 2 to 24
-  stages, notch filters of their own width, two phasers in series or parallel, and an endless
-  (barberpole) sweep up or down; centre, depth and spread; feedback from -99% to 99% with tone and
-  drive; clean, vintage and lamp character; 21 presets.
+- **Swirl Phaser**, GrooveKit's complex phaser (a plugin, like Echo Delay and Chamber Reverb):
+  classic 2 to 24 stages, notch filters of their own width, two phasers in series or parallel, and
+  an endless (barberpole) sweep up or down; centre, depth and spread; feedback from -99% to 99%
+  with tone and drive; clean, vintage and lamp character; 21 presets.
 - **Reel Flanger**, the complex flanger: classic, through zero (how far past zero settable) and
   endless; the delay in ms or tuned to a note (C0 to C8); glide for hand flanging; feedback with
   low and high cut and drive; clean, tape (bounce) and bucket-brigade character; 2x oversampling

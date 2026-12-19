@@ -45,7 +45,7 @@ namespace
 }
 
 Editor::Editor (Processor& p)
-    : PadEffectEditor (p, "Reel Flanger", "flanger", teal, sweepPages(), reel::padParams, id::padX, id::padY),
+    : PadEffectEditor (p, "Reel Flanger", "through zero and tuned", teal, sweepPages(), reel::padParams, id::padX, id::padY),
       processor (p)
 {
 }
