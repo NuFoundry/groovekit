@@ -48,7 +48,7 @@ namespace
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     Layout layout;
-    const auto notes = gkp::dsp::noteNames();
+    const auto notes = gkp::dsp::noteNames (gkp::dsp::timeNoteCount);
 
     // As they always were, names and ranges too, so songs that set them by name still do: mode,
     // division, timeMs and feedback have been replaced (below) and pass their values on.

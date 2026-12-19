@@ -4,7 +4,8 @@ namespace gk::effects
 {
 
 EffectPlugin::EffectPlugin (tracktion::PluginCreationInfo creation, model::BuiltinEffectKind kind)
-    : Plugin (creation), info (getEffectInfo (kind))
+    : Plugin (creation), info (getEffectInfo (kind)),
+      tempoPosition (std::make_unique<tracktion::tempo::Sequence::Position> (tracktion::createPosition (edit.tempoSequence)))
 {
     for (auto& p : info.params)
     {
@@ -17,6 +18,26 @@ EffectPlugin::EffectPlugin (tracktion::PluginCreationInfo creation, model::Built
         param->attachToCurrentValue (v);
         parameters.push_back (param);
     }
+}
+
+EffectPlugin::BlockTiming EffectPlugin::blockTiming (const tracktion::PluginRenderContext& fc)
+{
+    const auto start = fc.editTime.getStart();
+    tempoPosition->set (start);
+
+    BlockTiming t;
+    t.song.beats = tempoPosition->getBeats().inBeats();
+    t.song.bpm = tempoPosition->getTempo();
+    t.song.beatsPerBar = std::max (1, tempoPosition->getTimeSignature().numerator);
+    t.song.playing = fc.isPlaying;
+    t.seconds = start.inSeconds();
+
+    // Half a sample of slack: block times are rounded.
+    const auto slack = sampleRate > 0 ? 0.5 / sampleRate : 1.0e-5;
+    t.jumped = fc.isPlaying && (! wasPlaying || std::abs (t.seconds - expectedStart) > slack);
+    wasPlaying = fc.isPlaying;
+    expectedStart = fc.editTime.getEnd().inSeconds();
+    return t;
 }
 
 EffectPlugin::~EffectPlugin()

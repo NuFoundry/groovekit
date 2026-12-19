@@ -168,7 +168,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
         name: "describe_plugin",
         does: "Loads a plugin and lists its parameters and presets, so the agent can pick “Stabs: Hard Techno Stab” by name, set parameters and automate them.",
       },
-      { name: "list_effects", does: "The built-in EQ, compressor, multiband compressor, limiter, reverb, delay, chorus, phaser, distortion, exciter, bitcrusher, stereo field, slot and filters, with every parameter’s unit and range." },
+      { name: "list_effects", does: "The built-in EQ, compressor, multiband compressor, limiter, reverb, delay, chorus, phaser, flanger, distortion, exciter, bitcrusher, stereo field, slot and filters, with every parameter’s unit and range." },
     ],
   },
   {

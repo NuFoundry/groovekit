@@ -142,6 +142,15 @@ namespace
 
                 for (auto& effect : insert["effects"])
                 {
+                    // The phaser's rate went from 0-10 Hz to 0.01-10 Hz when it got its own sound; 0
+                    // held the old one still, the slowest sweep now comes closest.
+                    if (effect.value ("type", "") == "builtin" && effect.value ("kind", "") == "phaser" && effect.contains ("params")
+                        && effect["params"].contains ("rate") && effect["params"]["rate"].is_number() && effect["params"]["rate"].get<double>() < 0.01)
+                    {
+                        effect["params"]["rate"] = 0.01;
+                        changed = true;
+                    }
+
                     if (effect.value ("type", "") != "builtin" || effect.value ("kind", "") != "eq")
                         continue;
 

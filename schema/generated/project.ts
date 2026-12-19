@@ -12,7 +12,7 @@ export type GrainsShape = "smooth" | "flat" | "pluck";
 export type StackInstrumentMode = "hits" | "loops";
 export type PluginRefFormat = "VST3" | "AU";
 export type AutomationTargetScope = "channel" | "insert" | "effect" | "send";
-export type BuiltinEffectKind = "eq" | "compressor" | "multiband" | "limiter" | "reverb" | "delay" | "phaser" | "chorus" | "distortion" | "exciter" | "bitcrusher" | "stereo" | "duck" | "clipper" | "lowpass" | "highpass";
+export type BuiltinEffectKind = "eq" | "compressor" | "multiband" | "limiter" | "reverb" | "delay" | "phaser" | "flanger" | "chorus" | "distortion" | "exciter" | "bitcrusher" | "stereo" | "duck" | "clipper" | "lowpass" | "highpass";
 
 /** Stable identifier, unique within its collection. */
 export type Id = string;

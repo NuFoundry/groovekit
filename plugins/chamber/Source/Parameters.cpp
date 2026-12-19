@@ -65,7 +65,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id::padY, 1 }, "Pad Y", padNames, 1));
 
     // The full reverb; every default leaves the sound as it was before these came.
-    const auto notes = gkp::dsp::noteNames();
+    const auto notes = gkp::dsp::noteNames (gkp::dsp::timeNoteCount);
     addChoice (layout, id::algorithm, "Algorithm", algorithmNames, 0);
     addBool (layout, id::predelaySync, "Pre-delay sync", false);
     addChoice (layout, id::predelayNote, "Pre-delay note", notes, notes.indexOf ("1/32"));

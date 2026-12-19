@@ -2,43 +2,13 @@
 
 #include "EffectPlugin.h"
 
+#include "common/Dsp.h"
+
 namespace gk::effects
 {
 
-/** A delay line with fractional (linearly interpolated) reads. */
-class DelayLine
-{
-public:
-    void prepare (int maxSamples)
-    {
-        buffer.assign (static_cast<size_t> (juce::nextPowerOfTwo (maxSamples + 2)), 0.0f);
-        mask = static_cast<int> (buffer.size()) - 1;
-        write = 0;
-    }
-
-    void push (float x)
-    {
-        buffer[static_cast<size_t> (write)] = x;
-        write = (write + 1) & mask;
-    }
-
-    /** The sample pushed `delay` samples ago (at least 1). */
-    float read (float delay) const
-    {
-        const auto d = juce::jlimit (1.0f, static_cast<float> (mask - 1), delay);
-        const auto whole = static_cast<int> (d);
-        const auto frac = d - static_cast<float> (whole);
-        const auto a = buffer[static_cast<size_t> ((write - whole) & mask)];
-        const auto b = buffer[static_cast<size_t> ((write - whole - 1) & mask)];
-        return a + (b - a) * frac;
-    }
-
-    void clear()    { std::fill (buffer.begin(), buffer.end(), 0.0f); }
-
-private:
-    std::vector<float> buffer { 2, 0.0f };
-    int mask = 1, write = 0;
-};
+/** The delay line GrooveKit's own plugins use too (linear or cubic reads). */
+using DelayLine = gkp::dsp::DelayLine;
 
 /** A one-pole filter: low-pass, or high-pass as the input minus its low-pass. */
 struct OnePole

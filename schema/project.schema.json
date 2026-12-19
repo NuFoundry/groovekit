@@ -532,7 +532,7 @@
       "properties": {
         "type": { "const": "builtin" },
         "id": { "$ref": "#/$defs/Id" },
-        "kind": { "type": "string", "enum": ["eq", "compressor", "multiband", "limiter", "reverb", "delay", "phaser", "chorus", "distortion", "exciter", "bitcrusher", "stereo", "duck", "clipper", "lowpass", "highpass"] },
+        "kind": { "type": "string", "enum": ["eq", "compressor", "multiband", "limiter", "reverb", "delay", "phaser", "flanger", "chorus", "distortion", "exciter", "bitcrusher", "stereo", "duck", "clipper", "lowpass", "highpass"] },
         "bypass": { "type": "boolean", "default": false },
         "mix": { "description": "How much of the effect is heard: 0 is the signal as it comes in, 1 only the effect's output (delay-compensated, so it works for any effect). Automatable as the effect parameter \"mix\".", "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
         "sidechain": { "description": "A channel or insert whose sound drives the effect instead of its own input (a compressor ducks when the kick hits). A channel that plays audio clips can't: key from its insert. An insert can't key from itself or from an insert it feeds.", "$ref": "#/$defs/Id" },

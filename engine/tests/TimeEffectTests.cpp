@@ -110,7 +110,10 @@ namespace
 //==============================================================================
 TEST_CASE ("Note lengths cover straight, dotted, triplet, quintuplet and septuplet notes and bars")
 {
-    CHECK (gkp::dsp::noteValues().size() == 30);
+    CHECK (gkp::dsp::noteValues().size() == 32);
+    // The delays' and reverbs' times keep the 30 choices (to 8 bars) their parameters were made with.
+    CHECK (gkp::dsp::noteNames (gkp::dsp::timeNoteCount).size() == 30);
+    CHECK (gkp::dsp::noteNames (gkp::dsp::timeNoteCount)[29] == "8 bars");
     CHECK (secondsOf ("1/4", 120) == Approx (0.5));
     CHECK (secondsOf ("1/8.", 120) == Approx (0.375));
     CHECK (secondsOf ("1/16T", 120) == Approx (0.5 / 6));
@@ -732,7 +735,7 @@ TEST_CASE ("Echo in a song repeats on its note at the song's tempo")
 
         for (const auto* note : { "1/8.", "1/16T" })
         {
-            const Json params { { "Note", choice (gkp::dsp::noteNames(), note) }, { "Feedback level", 0 }, { "Mix", 1 }, { "Wow", 0 }, { "Saturation", 0 } };
+            const Json params { { "Note", choice (gkp::dsp::noteNames (gkp::dsp::timeNoteCount), note) }, { "Feedback level", 0 }, { "Mix", 1 }, { "Wow", 0 }, { "Saturation", 0 } };
             const auto wet = firstSound ("Echo", params, bpm, "echo-wet");
             INFO (note << " at " << bpm << " BPM");
             CHECK (wet - dry == Approx (secondsOf (note, bpm)).margin (3 / rate));
@@ -755,7 +758,7 @@ TEST_CASE ("A song setting Echo's first controls still sounds as it did")
 TEST_CASE ("Chamber in a song puts its synced pre-delay on the note")
 {
     const auto dry = firstSound ("Chamber", Json(), 100, "chamber-dry");
-    const Json params { { "Pre-delay sync", 1 }, { "Pre-delay note", choice (gkp::dsp::noteNames(), "1/16") }, { "Mix", 1 }, { "Early reflections", 1 },
+    const Json params { { "Pre-delay sync", 1 }, { "Pre-delay note", choice (gkp::dsp::noteNames (gkp::dsp::timeNoteCount), "1/16") }, { "Mix", 1 }, { "Early reflections", 1 },
                         { "Late level", 0 }, { "Mod depth", 0 } };
     const auto wet = firstSound ("Chamber", params, 100, "chamber-wet");
 

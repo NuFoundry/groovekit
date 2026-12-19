@@ -6,6 +6,7 @@
 #include "Saturation.h"
 #include "Shapers.h"
 #include "StereoPlugin.h"
+#include "Sweeps.h"
 #include "mixer/LimiterPlugin.h"
 
 #include <deque>
@@ -166,12 +167,42 @@ namespace
                   { "width", "%", 0, 100, 100, "Stereo width of the repeats.", "width" },
               }, 0.3 },
 
-            { BuiltinEffectKind::phaser, tracktion::PhaserPlugin::xmlTypeName,
-              "Phaser. Parameters are not automatable.",
+            { BuiltinEffectKind::phaser, PhaserPlugin::xmlTypeName,
+              "Simple Phaser: a cascade of all-pass stages added to the sound, which puts notches (stages / 2) in it and sweeps them "
+              "up and down as a triangle in octaves, from frequency up by depth octaves. The sweep runs at rate (Hz), or with sync on a "
+              "note value locked to the song's bars, so it lands the same on every playback and follows tempo changes. Feedback "
+              "sharpens the peaks between the notches (negative moves them); stereo offsets the right side's sweep; lows below lowCut "
+              "stay dry. Level-matched, so switching it on doesn't make it louder; the effect's mix blends in the dry sound.",
               {
-                  { "depth", "", 0, 10, 5, "Sweep depth.", nullptr, "depth" },
-                  { "rate", "Hz", 0, 10, 0.4, "Sweep rate.", nullptr, "rate" },
-                  { "feedback", "", 0, 0.99, 0.7, "Feedback amount.", nullptr, "feedback" },
+                  { "rate", "Hz", 0.01, 10, 0.4, "Sweeps per second (a full cycle up and down), when sync is off.", "rate" },
+                  { "sync", "", 0, static_cast<double> (sweepSyncNames().size() - 1), 0,
+                    "One sweep (up and down) per note value, locked to the bars (an index into the choices); off uses rate.", "sync", nullptr, nullptr, sweepSyncNames() },
+                  { "depth", "oct", 0, 10, 5, "How far the sweep goes up from frequency, in octaves; 0 holds the notches still.", "depth" },
+                  { "frequency", "Hz", 20, 2000, 100, "The bottom of the sweep.", "frequency" },
+                  { "feedback", "", -0.99, 0.99, 0.7, "Resonance: higher sharpens the peaks between the notches; negative moves the peaks.", "feedback" },
+                  { "stages", "", 0, 4, 1, "All-pass stages (an index into the choices): notches are half the stages; 4 is the classic swirl, 12 deep and dense.",
+                    "stages", nullptr, nullptr, PhaserCore::stageNames() },
+                  { "stereo", "deg", 0, 180, 0, "How far the right side's sweep is from the left's: 0 mono, 90 wide, 180 opposite.", "stereo" },
+                  { "lowCut", "Hz", 20, 1000, 20, "Lows below this stay dry, keeping the bass solid (20 is off).", "lowCut" },
+              } },
+
+            { BuiltinEffectKind::flanger, FlangerPlugin::xmlTypeName,
+              "Simple Flanger: a short delay added to the sound, which combs it (notches at odd multiples of 1 / (2 x delay)) and sweeps "
+              "the comb, the jet sweep. The delay goes from delayMs up by depth octaves of the comb (at most 20 ms) and back, at rate (Hz) "
+              "or with sync on a note value locked to the song's bars. Positive feedback rings metallic, negative hollow. throughZero "
+              "lets the delay pass the dry sound, the tape flange's deep cancel. Delays the sound by 3 ms, which the mix compensates. "
+              "Lows below lowCut stay dry; level-matched; the effect's mix blends in the dry sound.",
+              {
+                  { "rate", "Hz", 0.01, 10, 0.25, "Sweeps per second (a full cycle up and down), when sync is off.", "rate" },
+                  { "sync", "", 0, static_cast<double> (sweepSyncNames().size() - 1), static_cast<double> (gkp::dsp::findNote ("1/1") + 1),
+                    "One sweep (up and down) per note value, locked to the bars (an index into the choices); off uses rate.", "sync", nullptr, nullptr, sweepSyncNames() },
+                  { "delayMs", "ms", 0.1, 10, 1, "The shortest delay of the sweep, where the notches are highest.", "delayMs" },
+                  { "depth", "oct", 0, 6, 3, "How far the delay sweeps up from delayMs, in octaves of the comb (it stops at 20 ms); 0 holds it.", "depth" },
+                  { "feedback", "%", -95, 95, 50, "Positive rings metallic (peaks at multiples of 1 / delay), negative hollow (an octave lower).", "feedback" },
+                  { "throughZero", "", 0, 1, 0, "on sweeps the delay through the dry sound and past it, the tape flange (an index into the choices).",
+                    "throughZero", nullptr, nullptr, { "off", "on" } },
+                  { "stereo", "deg", 0, 180, 90, "How far the right side's sweep is from the left's: 0 mono, 90 wide, 180 opposite.", "stereo" },
+                  { "lowCut", "Hz", 20, 1000, 20, "Lows below this stay dry, keeping the bass solid (20 is off).", "lowCut" },
               } },
 
             { BuiltinEffectKind::chorus, ChorusPlugin::xmlTypeName,

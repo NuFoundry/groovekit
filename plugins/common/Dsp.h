@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <optional>
 #include <vector>
 
 /** DSP pieces GrooveKit's plugins are built from. All per-sample, all plain. */
@@ -172,7 +174,12 @@ struct Envelope
 };
 
 //==============================================================================
-/** A low-frequency oscillator: 0 sine, 1 triangle, 2 saw, 3 square, 4 sample and hold, 5 drifting random. */
+/** An LFO's value at a phase: see lfoShapeNames() for the shapes (below, with the other modulation pieces). */
+inline float lfoShape (int shape, double phase, int64_t cycle = 0);
+
+/** A free-running low-frequency oscillator, its shapes those of lfoShape(): 0 sine, 1 triangle,
+    2 saw, 3 square, 4 sample and hold, 5 drifting random, 6 saw down, 7 and 8 exponential up and
+    down, 9 lamp. For sweeps locked to the song, LockedPhase drives lfoShape() instead. */
 struct Lfo
 {
     double phase = 0;
@@ -194,53 +201,74 @@ struct Lfo
 
         switch (shape)
         {
-            case 1:  return static_cast<float> (phase < 0.5 ? 4 * phase - 1 : 3 - 4 * phase);
-            case 2:  return static_cast<float> (2 * phase - 1);
-            case 3:  return phase < 0.5 ? 1.0f : -1.0f;
             case 4:  return held;
             case 5:  drift += (target - drift) * static_cast<float> (increment * 4); return drift;
-            default: return static_cast<float> (std::sin (twoPi * phase));
+            default: return lfoShape (shape, phase, 0);
         }
     }
 };
 
 //==============================================================================
-/** A delay line read at fractional positions. */
+/** A delay line read at fractional positions: linearly, or with a 4-point cubic (Hermite) that
+    keeps the highs (about -0.5 dB at 10 kHz half-way between samples at 48 kHz, where linear
+    loses 2 dB) and doesn't flutter when the read moves. One line for the engine's built-in
+    effects and the plugins. */
 struct DelayLine
 {
     std::vector<float> buffer;
-    int write = 0;
+    int write = 0, mask = 3, length = 4;
 
+    /** Room for reads up to maxSamples back; the storage rounds up to a power of two. */
     void prepare (int maxSamples)
     {
-        buffer.assign (static_cast<size_t> (std::max (4, maxSamples)), 0.0f);
+        length = std::max (4, maxSamples);
+        buffer.assign (static_cast<size_t> (juce::nextPowerOfTwo (length)), 0.0f);
+        mask = static_cast<int> (buffer.size()) - 1;
         write = 0;
     }
 
     void clear()    { std::fill (buffer.begin(), buffer.end(), 0.0f); }
-    int size() const { return static_cast<int> (buffer.size()); }
+
+    /** The longest delay prepared for (reads are kept within it). */
+    int size() const { return length; }
 
     void push (float x)
     {
         buffer[static_cast<size_t> (write)] = x;
-        write = (write + 1) % size();
+        write = (write + 1) & mask;
     }
+
+    /** The sample pushed `delay` pushes ago: 1 is the newest. */
+    float at (int delay) const      { return buffer[static_cast<size_t> ((write - delay) & mask)]; }
 
     /** The sample delaySamples ago (at least 1), linear interpolation. */
     float read (float delaySamples) const
     {
-        const auto d = juce::jlimit (1.0f, static_cast<float> (size() - 2), delaySamples);
+        const auto d = juce::jlimit (1.0f, static_cast<float> (length - 2), delaySamples);
         const auto whole = static_cast<int> (d);
         const auto frac = d - static_cast<float> (whole);
-        const auto n = size();
-        const auto i0 = (write - whole + n) % n, i1 = (i0 - 1 + n) % n;
-        return buffer[static_cast<size_t> (i0)] + (buffer[static_cast<size_t> (i1)] - buffer[static_cast<size_t> (i0)]) * frac;
+        const auto a = at (whole), b = at (whole + 1);
+        return a + (b - a) * frac;
+    }
+
+    /** The sample delaySamples ago (at least 1), 4-point cubic (Hermite) interpolation. Below 2
+        there is no newer neighbour yet, so the curve leans on the nearest sample instead. */
+    float readCubic (float delaySamples) const
+    {
+        const auto d = juce::jlimit (1.0f, static_cast<float> (length - 3), delaySamples);
+        const auto whole = static_cast<int> (d);
+        const auto f = d - static_cast<float> (whole);
+        const auto y0 = at (whole), y1 = at (whole + 1), y2 = at (whole + 2);
+        const auto ym1 = whole > 1 ? at (whole - 1) : y0;
+        const auto c1 = 0.5f * (y1 - ym1);
+        const auto c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+        const auto c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+        return ((c3 * f + c2) * f + c1) * f + y0;
     }
 
     float readInt (int delaySamples) const
     {
-        const auto d = juce::jlimit (1, size() - 1, delaySamples);
-        return buffer[static_cast<size_t> ((write - d + size()) % size())];
+        return at (juce::jlimit (1, length - 1, delaySamples));
     }
 };
 
@@ -353,14 +381,23 @@ inline const std::vector<NoteValue>& noteValues()
         { "1/4S", 4.0 / 7 }, { "1/4T", 2.0 / 3 }, { "1/8.", 3.0 / 4 }, { "1/4Q", 4.0 / 5 }, { "1/4", 1 },
         { "1/2T", 4.0 / 3 }, { "1/4.", 3.0 / 2 }, { "1/2", 2 }, { "1/1T", 8.0 / 3 }, { "1/2.", 3 },
         { "1/1", 4 }, { "1/1.", 6 }, { "2 bars", 2, true }, { "4 bars", 4, true }, { "8 bars", 8, true },
+        { "16 bars", 16, true }, { "32 bars", 32, true },
     };
     return list;
 }
 
-inline juce::StringArray noteNames()
+/** How many of the note values the delays' and reverbs' times offer (up to 8 bars). Their choice
+    parameters were made with this many, and a plugin's choice is saved as a share of its range,
+    so they keep it; the sweeps (to 32 bars) take the whole list. */
+constexpr int timeNoteCount = 30;
+
+/** The note values' names: all of them, or the first `count`. */
+inline juce::StringArray noteNames (int count = -1)
 {
     juce::StringArray names;
-    for (auto& n : noteValues()) names.add (n.name);
+    for (auto& n : noteValues())
+        if (count < 0 || names.size() < count)
+            names.add (n.name);
     return names;
 }
 
@@ -370,12 +407,18 @@ inline int findNote (const juce::String& name)
     return noteNames().indexOf (name == "2/1" ? juce::String ("2 bars") : name);
 }
 
-/** A note length in seconds at a tempo, with bars as long as the time signature makes them. */
-inline double noteSeconds (int index, double bpm, double beatsPerBar = 4)
+/** A note length in beats (quarter notes), with bars as long as the time signature makes them. */
+inline double noteBeats (int index, double beatsPerBar = 4)
 {
     const auto& list = noteValues();
     const auto& n = list[static_cast<size_t> (juce::jlimit (0, static_cast<int> (list.size()) - 1, index))];
-    return (n.bars ? n.length * beatsPerBar : n.length) * 60.0 / std::max (1.0, bpm);
+    return n.bars ? n.length * beatsPerBar : n.length;
+}
+
+/** A note length in seconds at a tempo, with bars as long as the time signature makes them. */
+inline double noteSeconds (int index, double bpm, double beatsPerBar = 4)
+{
+    return noteBeats (index, beatsPerBar) * 60.0 / std::max (1.0, bpm);
 }
 
 
@@ -429,6 +472,306 @@ struct PitchShifter
         const auto g1 = static_cast<float> (std::sin (juce::MathConstants<double>::pi * phase));
         const auto g2 = static_cast<float> (std::sin (juce::MathConstants<double>::pi * other));
         return line.read (static_cast<float> (phase) * window + 1) * g1 + line.read (static_cast<float> (other) * window + 1) * g2;
+    }
+};
+
+//==============================================================================
+// Modulation: what the phasers and flangers (and anything else that sweeps) are built from.
+
+/** An LFO's shapes, by index (saved songs keep it, so the list only grows at its end):
+    0 sine, 1 triangle, 2 saw up, 3 square, 4 sample and hold, 5 smooth random, 6 saw down,
+    7 exponential up (slow, then fast), 8 exponential down, 9 lamp (fast up, slow down, as a
+    lamp and photocell lag). A triangle driving a sweep in octaves is the classic phaser's
+    "triangle in octaves". */
+inline const std::vector<const char*>& lfoShapeNames()
+{
+    static const std::vector<const char*> names { "sine", "triangle", "saw up", "square", "sample and hold", "smooth random",
+                                                  "saw down", "exponential up", "exponential down", "lamp" };
+    return names;
+}
+
+/** A value from -1 to 1 for a whole number, the same on every run: the random shapes' steps, so
+    a locked random sweep plays the same in every render. */
+inline float hashed (int64_t n)
+{
+    auto x = static_cast<uint64_t> (n) * 0x9E3779B97F4A7C15ull;
+    x ^= x >> 30; x *= 0xBF58476D1CE4E5B9ull;
+    x ^= x >> 27; x *= 0x94D049BB133111EBull;
+    x ^= x >> 31;
+    return static_cast<float> (static_cast<double> (x >> 11) / static_cast<double> (1ull << 53) * 2.0 - 1.0);
+}
+
+/** An LFO's value (-1 to 1) at a phase (0-1) in cycle number `cycle` (the random shapes step
+    with it). Every shape stays within -1 to 1. */
+inline float lfoShape (int shape, double phase, int64_t cycle)
+{
+    const auto t = wrap (phase);
+    constexpr double k = 4.0;
+    const auto expo = [&] (double u) { return (std::exp (k * u) - 1) / (std::exp (k) - 1); };
+
+    switch (shape)
+    {
+        case 1:  return static_cast<float> (t < 0.5 ? 4 * t - 1 : 3 - 4 * t);
+        case 2:  return static_cast<float> (2 * t - 1);
+        case 3:  return t < 0.5 ? 1.0f : -1.0f;
+        case 4:  return hashed (cycle);
+        case 5:  { const auto u = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * t);
+                   return static_cast<float> (hashed (cycle) + (hashed (cycle + 1) - hashed (cycle)) * u); }
+        case 6:  return static_cast<float> (1 - 2 * t);
+        case 7:  return static_cast<float> (2 * expo (t) - 1);
+        case 8:  return static_cast<float> (2 * expo (1 - t) - 1);
+        case 9:
+        {
+            // Up over the first fifth, then a slow fall, as a lamp's light lingers in a photocell.
+            constexpr double rise = 0.2;
+            const auto u = t < rise ? std::sin (juce::MathConstants<double>::halfPi * t / rise)
+                                    : (std::exp (-k * (t - rise) / (1 - rise)) - std::exp (-k)) / (1 - std::exp (-k));
+            return static_cast<float> (2 * u - 1);
+        }
+        default: return static_cast<float> (std::sin (twoPi * t));
+    }
+}
+
+/** -1 to 1 into 0 to 1, for sweeps that only go one way from where they start. */
+inline float unipolar (float bipolar)   { return 0.5f * (bipolar + 1); }
+
+/** Where the song is at the start of a block, for anything that moves with it. */
+struct SongPosition
+{
+    double beats = 0;           // quarter notes from the song's start
+    double bpm = 120;           // the tempo there
+    double beatsPerBar = 4;
+    bool playing = false;
+};
+
+/** The phase (0-1) a cycle of cycleBeats is at, at a position in beats, plus an offset in
+    cycles: the same at the same point of the song on every playback, loop and render. */
+inline double lockedPhase (double beats, double cycleBeats, double offset = 0)
+{
+    return wrap (beats / std::max (1.0e-6, cycleBeats) + offset);
+}
+
+/** An LFO's phase that runs on its own while the song stands, and is locked to the song while it
+    plays: each block it is told where it should be (see lockedPhase), and when that is more than
+    a hair from where it is (playback starting, a seek, a loop, a new division) it glides there
+    over a few milliseconds instead of jumping, so the sweep doesn't click. */
+struct LockedPhase
+{
+    double phase = 0, increment = 0, offset = 0, step = 0;
+    int64_t cycle = 0;
+    int remaining = 0, glideSamples = 480;
+
+    void prepare (double sampleRate, double glideMs = 15)   { glideSamples = std::max (1, static_cast<int> (glideMs * 0.001 * sampleRate)); }
+    void reset (double startPhase = 0)                       { phase = wrap (startPhase); cycle = 0; offset = step = 0; remaining = 0; }
+
+    /** Once per block: how far it moves each sample (cycles), and, while the song plays, where the
+        song says it is now (in cycles since the song's start, so the random shapes step on the
+        same cycles every time); nothing to run free. */
+    void begin (double cyclesPerSample, std::optional<double> songCycles)
+    {
+        increment = cyclesPerSample;
+
+        if (! songCycles)
+            return;
+
+        const auto target = wrap (*songCycles);
+        auto diff = wrap (phase + offset) - target;
+        diff -= std::round (diff);
+        phase = target;
+        cycle = static_cast<int64_t> (std::floor (*songCycles));
+
+        if (std::abs (diff) < 1.0e-3)
+        {
+            offset = 0;
+            remaining = 0;
+            return;
+        }
+
+        offset = diff;
+
+        if (remaining == 0)
+            remaining = glideSamples;
+
+        step = offset / remaining;
+    }
+
+    /** The phase now (0-1), then a sample on. */
+    double next()
+    {
+        const auto out = wrap (phase + offset);
+        phase += increment;
+
+        if (phase >= 1)         { phase -= std::floor (phase); ++cycle; }
+        else if (phase < 0)     { phase -= std::floor (phase); --cycle; }
+
+        if (remaining > 0 && --remaining == 0)
+            offset = 0;
+        else if (remaining > 0)
+            offset -= step;
+
+        return out;
+    }
+
+    double current() const      { return wrap (phase + offset); }
+};
+
+//==============================================================================
+/** The gain a trapezoidal (TPT) filter stage takes for a corner frequency: tan(pi f / fs). */
+inline float tptGain (double sampleRate, double hz)
+{
+    return static_cast<float> (std::tan (juce::MathConstants<double>::pi * juce::jlimit (1.0, sampleRate * 0.49, hz) / sampleRate));
+}
+
+/** A first-order all-pass, trapezoidal (topology-preserving), so its corner can move every sample
+    without zipper noise: every frequency passes at the same level, shifted from 0 (lows) through
+    -90 degrees at the corner to -180 (Nyquist). A phaser's stage. */
+struct AllpassStage
+{
+    float s = 0;
+
+    float process (float x, float g)
+    {
+        const auto v = (x - s) * g / (1 + g);
+        const auto low = v + s;
+        s = flush (low + v);
+        return 2 * low - x;
+    }
+
+    void reset()    { s = 0; }
+};
+
+/** A second-order all-pass (a trapezoidal state-variable filter's all-pass output): -180 degrees at
+    its centre, reached faster the higher q is, so it puts one notch of its own width in a phaser. */
+struct AllpassStage2
+{
+    float ic1 = 0, ic2 = 0;
+
+    float process (float x, float g, float q)
+    {
+        const auto k = 1 / std::max (0.05f, q);
+        const auto a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
+        const auto v3 = x - ic2;
+        const auto v1 = a1 * ic1 + a2 * v3;
+        const auto v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = flush (2 * v1 - ic1);
+        ic2 = flush (2 * v2 - ic2);
+        return x - 2 * k * v1;
+    }
+
+    void reset()    { ic1 = ic2 = 0; }
+};
+
+/** A cascade of first-order all-passes: N stages give N/2 notches when added to the input.
+    `spread` (octaves between the lowest and highest stage's corner) spaces the notches unevenly;
+    0 puts every stage on one corner, as the classic phasers do. */
+template <int maxStages>
+struct AllpassCascade
+{
+    std::array<AllpassStage, maxStages> stages {};
+
+    float process (float x, int count, float g)
+    {
+        for (int i = 0; i < std::min (count, maxStages); ++i)
+            x = stages[static_cast<size_t> (i)].process (x, g);
+
+        return x;
+    }
+
+    /** With a gain per stage (from tptGain at each stage's corner). */
+    float process (float x, int count, const float* gains)
+    {
+        for (int i = 0; i < std::min (count, maxStages); ++i)
+            x = stages[static_cast<size_t> (i)].process (x, gains[i]);
+
+        return x;
+    }
+
+    /** The stages' corners for a centre and a spread in octaves, lowest first. */
+    static void corners (float centreHz, float spreadOctaves, int count, float* out)
+    {
+        for (int i = 0; i < count; ++i)
+            out[i] = centreHz * std::exp2 (count > 1 ? spreadOctaves * (static_cast<float> (i) / static_cast<float> (count - 1) - 0.5f) : 0.0f);
+    }
+
+    void reset()    { for (auto& s : stages) s.reset(); }
+};
+
+//==============================================================================
+/** An envelope follower with its own attack and release (release also from a division, as
+    seconds the caller works out), for sweeps that open with the playing. */
+struct EnvelopeFollower
+{
+    float value = 0, attackCoefficient = 0, releaseCoefficient = 0;
+
+    void set (double sampleRate, float attackMs, float releaseMs)
+    {
+        attackCoefficient = static_cast<float> (std::exp (-1000.0 / (std::max (0.01f, attackMs) * sampleRate)));
+        releaseCoefficient = static_cast<float> (std::exp (-1000.0 / (std::max (0.01f, releaseMs) * sampleRate)));
+    }
+
+    float process (float x)
+    {
+        const auto level = std::abs (x);
+        const auto c = level > value ? attackCoefficient : releaseCoefficient;
+        value = flush (c * value + (1 - c) * level);
+        return value;
+    }
+
+    void reset()    { value = 0; }
+};
+
+/** A trigger for an envelope: fires once when a level goes over the threshold, and again only
+    after it has fallen to half of it. */
+struct LevelTrigger
+{
+    bool armed = true;
+
+    bool process (float level, float threshold)
+    {
+        if (armed && level > threshold)     { armed = false; return true; }
+        if (! armed && level < 0.5f * threshold)  armed = true;
+        return false;
+    }
+};
+
+/** A step modulator: up to 16 values (-1 to 1) played one per step, locked like an LFO (the
+    phase runs once through all the steps), with glide into the next step and swing (every second
+    step starts late, at 1 up to a triplet feel). */
+struct StepSequence
+{
+    std::array<float, 16> values {};
+    int count = 8;
+    float glide = 0;    // the share of a step spent moving to the next (0-1)
+    float swing = 0;    // 0 straight, 1 a triplet feel
+
+    /** The value at a phase (0-1) through the whole sequence. */
+    float at (double phase) const
+    {
+        const auto n = juce::jlimit (1, 16, count);
+        const auto position = wrap (phase) * n;
+        auto index = static_cast<int> (std::floor (position));
+        auto within = static_cast<float> (position - index);
+
+        // In each pair of steps the second starts later, by up to a third of a step; a last
+        // step without a partner stays straight.
+        const auto late = juce::jlimit (0.0f, 1.0f, swing) / 3.0f;
+        const auto pairStart = index - index % 2;
+
+        if (late > 0 && pairStart + 1 < n)
+        {
+            const auto p = static_cast<float> (index - pairStart) + within;
+            index = p < 1 + late ? pairStart : pairStart + 1;
+            within = p < 1 + late ? p / (1 + late) : (p - 1 - late) / (1 - late);
+        }
+
+        const auto current = values[static_cast<size_t> (index % n)];
+        const auto nextValue = values[static_cast<size_t> ((index + 1) % n)];
+        const auto g = juce::jlimit (0.0f, 1.0f, glide);
+
+        if (g <= 0 || within < 1 - g)
+            return current;
+
+        return lerp (current, nextValue, (within - (1 - g)) / g);
     }
 };
 
