@@ -7,6 +7,26 @@ exist are always listed here.
 
 ### New
 
+- **Swirl Phaser**, GrooveKit's complex phaser (a plugin, like Echo and Chamber): classic 2 to 24
+  stages, notch filters of their own width, two phasers in series or parallel, and an endless
+  (barberpole) sweep up or down; centre, depth and spread; feedback from -99% to 99% with tone and
+  drive; clean, vintage and lamp character; 21 presets.
+- **Reel Flanger**, the complex flanger: classic, through zero (how far past zero settable) and
+  endless; the delay in ms or tuned to a note (C0 to C8); glide for hand flanging; feedback with
+  low and high cut and drive; clean, tape (bounce) and bucket-brigade character; 2x oversampling
+  by default (off and 4x selectable). It delays the sound by 3 ms (plus the oversampling's few
+  samples), which the mixer compensates. 20 presets.
+- Both share their modulation: an LFO with ten shapes, free or on a note value up to 32 bars and
+  locked to the bars with a phase offset (or restarted by a hit), an envelope follower on the
+  input or a sidechain, up to 16 steps with glide and swing, linked, offset, inverse or mid/side
+  stereo, band limits, a mix from inverted to full and an output gain. Every parameter can be
+  automated; a changed stage count or mode crossfades.
+- **Plugin sidechains**: a plugin effect can be keyed by another channel or insert, as built-in
+  effects can (`sidechain` on the effect, saved with the song, and Sidechain in the effect's
+  menu in the mixer): Swirl's and Reel's envelope follows it with "Envelope source" Sidechain,
+  so the kick can drive the sweep. Plugins without a sidechain input ignore it.
+- The agent's plugin descriptions give each parameter's range and a stepped parameter's choices
+  by name, and its instructions say when to use which phaser, flanger or the chorus.
 - **Simple Flanger** (built-in effect `flanger`): a short swept delay for jet sweeps, metallic
   (positive feedback) or hollow (negative), with a through-zero switch for the tape flange's deep
   cancel. The sweep runs in Hz or on a note value from 1/64 to 32 bars, locked to the song's bars
