@@ -223,13 +223,27 @@ std::optional<juce::PluginDescription> PluginCatalog::find (const juce::KnownPlu
     const auto prefix = withoutId.upToLastOccurrenceOf ("-", true, false);
     const auto suffix = id.fromLastOccurrenceOf ("-", true, false);
 
+    // GrooveKit's own plugins whose shown name has changed: songs saved with the old name find them.
+    static const std::pair<const char*, const char*> renamed[] {
+        { "VST3-Echo-", "VST3-Echo Delay-" },
+        { "VST3-Chamber-", "VST3-Chamber Reverb-" },
+    };
+
+    juce::String ownPrefix;
+
+    for (auto& [before, now] : renamed)
+        if (prefix == before)
+            ownPrefix = now;
+
     for (auto& d : list.getTypes())
     {
         const auto other = d.createIdentifierString();
 
-        if (other.startsWith (prefix) && other.endsWith (suffix)
-            && other.substring (prefix.length()).upToLastOccurrenceOf ("-", false, false).containsOnly ("0123456789abcdef"))
-            return d;
+        for (const auto& start : { prefix, ownPrefix })
+            if (start.isNotEmpty() && (start == prefix || d.manufacturerName == "GrooveKit")
+                && other.startsWith (start) && other.endsWith (suffix)
+                && other.substring (start.length()).upToLastOccurrenceOf ("-", false, false).containsOnly ("0123456789abcdef"))
+                return d;
     }
 
     return {};

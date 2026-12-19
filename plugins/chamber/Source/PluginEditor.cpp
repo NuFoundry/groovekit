@@ -39,7 +39,7 @@ namespace
 }
 
 Editor::Editor (Processor& p)
-    : PadEffectEditor (p, "Chamber", "reverb", cyan, chamberPages(), chamber::padParams, id::padX, id::padY),
+    : PadEffectEditor (p, "Chamber Reverb", "small rooms to endless washes", cyan, chamberPages(), chamber::padParams, id::padX, id::padY),
       processor (p)
 {
 }

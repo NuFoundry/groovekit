@@ -45,7 +45,8 @@ public:
     std::vector<juce::PluginDescription> getPlugins() const;
 
     /** By identifier (PluginDescription::createIdentifierString), or the same plugin (format,
-        name and id) at another file when it has moved. */
+        name and id) at another file when it has moved, or one of GrooveKit's own under an earlier
+        name ("VST3-Echo-…" finds Echo Delay). */
     std::optional<juce::PluginDescription> find (const std::string& uid) const;
     static std::optional<juce::PluginDescription> find (const juce::KnownPluginList&, const std::string& uid);
 

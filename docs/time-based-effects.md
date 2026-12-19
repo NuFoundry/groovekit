@@ -64,8 +64,9 @@ change. Show them as "Simple Delay" and "Simple Reverb".
 **Echo and Chamber** are much closer to the Complex versions than to the simple ones: they
 already have saturation, wow, diffusion, ducking, freeze, modulation and early reflections. They
 are the natural starting point for Complex Delay and Complex Reverb, keeping their plugin ids so
-songs that use them still load (decision for Paul: rename them, or keep "Echo" and "Chamber" as
-the names of the complex ones).
+songs that use them still load. Paul's decision (December 2026): every effect's name says what it
+is, so they are shown as "Echo Delay" and "Chamber Reverb", and the simple ones plainly as "Delay"
+and "Reverb".
 
 ## 2. What professional delays and reverbs offer
 
@@ -204,10 +205,13 @@ or `bug`, and a roadmap label):
 
 The full texts with acceptance criteria are in `docs/time-based-effects-issues.md` until they are filed.
 
-## 4. Built: Echo and Chamber as the complex delay and reverb
+## 4. Built: Echo Delay and Chamber Reverb, the complex delay and reverb
 
-December 2026: Echo became the Complex Delay (#59) and Chamber the Complex Reverb (#60). They keep
-their names and plugin ids; whether they are renamed is still Paul's decision. Every parameter is
+December 2026: Echo became the Complex Delay (#59) and Chamber the Complex Reverb (#60), and both
+were then shown as Echo Delay and Chamber Reverb. Only the names hosts show changed (`NAME` in
+their `CMakeLists.txt`): their bundles (`Echo.vst3`, `Chamber.vst3`), saved states, plugin codes and
+parameter ids are as they were, and the engine finds a song's "VST3-Echo-…" or "VST3-Chamber-…"
+plugin under the new name (`PluginCatalog::find`). Every parameter is
 a plugin parameter, so it is automatable and set by name like any other (describe_plugin lists
 them); presets are chosen by name.
 

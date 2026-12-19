@@ -20,11 +20,16 @@ set_source_files_properties(
 
 # One plugin target, the GrooveKit way: a VST3 the app bundles, with JUCE kept inside it.
 function(gk_add_plugin name)
-    cmake_parse_arguments(GK "SYNTH" "CODE;BUNDLE_ID;DESCRIPTION;PRODUCT" "SOURCES" ${ARGN})
+    cmake_parse_arguments(GK "SYNTH" "CODE;BUNDLE_ID;DESCRIPTION;PRODUCT;NAME" "SOURCES" ${ARGN})
 
     # The name hosts show and the bundle's, when it isn't the target's (Groove-8: a target can't say it).
     if(NOT GK_PRODUCT)
         set(GK_PRODUCT ${name})
+    endif()
+
+    # The name hosts show, when it isn't the bundle's (Echo.vst3 shows as "Echo Delay").
+    if(NOT GK_NAME)
+        set(GK_NAME ${GK_PRODUCT})
     endif()
 
     if(GK_SYNTH)
@@ -35,6 +40,7 @@ function(gk_add_plugin name)
 
     juce_add_plugin(${name}
         PRODUCT_NAME "${GK_PRODUCT}"
+        PLUGIN_NAME "${GK_NAME}"
         COMPANY_NAME "GrooveKit"
         COMPANY_WEBSITE "https://groovekit.org"
         BUNDLE_ID ${GK_BUNDLE_ID}

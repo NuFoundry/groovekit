@@ -689,8 +689,10 @@ namespace
         return {};
     }
 
-    /** The beeps song at a tempo through one of our effects, and where its sound first starts. */
-    double firstSound (const juce::String& name, const Json& params, double bpm, const std::string& file)
+    /** The beeps song at a tempo through one of our effects, and where its sound first starts.
+        A song saved earlier may name the plugin by another identifier and name. */
+    double firstSound (const juce::String& name, const Json& params, double bpm, const std::string& file,
+                       const juce::String& savedUid = {}, const juce::String& savedName = {})
     {
         auto doc = Json::parse (std::ifstream (test::repoRoot() / "tests" / "songs" / "beeps" / "song.json"));
         doc["tempo"] = bpm;
@@ -699,8 +701,9 @@ namespace
         {
             auto plugin = ownPlugin (name);
             REQUIRE (plugin);
+            const auto uid = savedUid.isNotEmpty() ? savedUid : plugin->createIdentifierString();
             doc["mixer"]["inserts"][0]["effects"] = Json::array ({ { { "type", "plugin" }, { "id", "fx" },
-                { "plugin", { { "format", "VST3" }, { "uid", plugin->createIdentifierString().toStdString() }, { "name", name.toStdString() }, { "params", params } } } } });
+                { "plugin", { { "format", "VST3" }, { "uid", uid.toStdString() }, { "name", (savedName.isNotEmpty() ? savedName : name).toStdString() }, { "params", params } } } } });
         }
 
         auto project = model::parseProject (doc);
@@ -730,13 +733,13 @@ TEST_CASE ("Echo in a song repeats on its note at the song's tempo")
 {
     for (const auto bpm : { 90.0, 140.0 })
     {
-        const auto dry = firstSound ("Echo", Json(), bpm, "echo-dry");
+        const auto dry = firstSound ("Echo Delay", Json(), bpm, "echo-dry");
         REQUIRE (dry >= 0);
 
         for (const auto* note : { "1/8.", "1/16T" })
         {
             const Json params { { "Note", choice (gkp::dsp::noteNames (gkp::dsp::timeNoteCount), note) }, { "Feedback level", 0 }, { "Mix", 1 }, { "Wow", 0 }, { "Saturation", 0 } };
-            const auto wet = firstSound ("Echo", params, bpm, "echo-wet");
+            const auto wet = firstSound ("Echo Delay", params, bpm, "echo-wet");
             INFO (note << " at " << bpm << " BPM");
             CHECK (wet - dry == Approx (secondsOf (note, bpm)).margin (3 / rate));
         }
@@ -746,24 +749,61 @@ TEST_CASE ("Echo in a song repeats on its note at the song's tempo")
 TEST_CASE ("A song setting Echo's first controls still sounds as it did")
 {
     // The older "Division" list, "Mode" and "Time" by name: they set the full delay's.
-    const auto dry = firstSound ("Echo", Json(), 120, "echo-old-dry");
+    const auto dry = firstSound ("Echo Delay", Json(), 120, "echo-old-dry");
     const Json division { { "Division", choice (gkp::dsp::divisionNames(), "1/4") }, { "Feedback", 0 }, { "Mix", 1 }, { "Wow", 0 } };
-    CHECK (firstSound ("Echo", division, 120, "echo-old-division") - dry == Approx (0.5).margin (3 / rate));
+    CHECK (firstSound ("Echo Delay", division, 120, "echo-old-division") - dry == Approx (0.5).margin (3 / rate));
 
     // Its time's middle is 300 ms.
     const Json time { { "Sync", 0 }, { "Time", 0.5 }, { "Feedback", 0 }, { "Mix", 1 }, { "Wow", 0 } };
-    CHECK (firstSound ("Echo", time, 120, "echo-old-time") - dry == Approx (0.3).margin (0.001));
+    CHECK (firstSound ("Echo Delay", time, 120, "echo-old-time") - dry == Approx (0.3).margin (0.001));
 }
 
 TEST_CASE ("Chamber in a song puts its synced pre-delay on the note")
 {
-    const auto dry = firstSound ("Chamber", Json(), 100, "chamber-dry");
+    const auto dry = firstSound ("Chamber Reverb", Json(), 100, "chamber-dry");
     const Json params { { "Pre-delay sync", 1 }, { "Pre-delay note", choice (gkp::dsp::noteNames (gkp::dsp::timeNoteCount), "1/16") }, { "Mix", 1 }, { "Early reflections", 1 },
                         { "Late level", 0 }, { "Mod depth", 0 } };
-    const auto wet = firstSound ("Chamber", params, 100, "chamber-wet");
+    const auto wet = firstSound ("Chamber Reverb", params, 100, "chamber-wet");
 
     // The first reflection comes 7 ms after the pre-delay at the middle size.
     CHECK (wet - dry == Approx (secondsOf ("1/16", 100) + 0.007).margin (0.002));
+}
+
+TEST_CASE ("Songs saved with Echo and Chamber under their first names load and play as Echo Delay and Chamber Reverb")
+{
+    // Songs saved before the rename name them "Echo" and "Chamber", in their identifiers too:
+    // "VST3-Echo-<file>-<id>", from this copy of the plugin or another (the app's, another build's).
+    const auto dry = firstSound ("Echo Delay", Json(), 120, "renamed-dry");
+    REQUIRE (dry >= 0);
+    const Json echo { { "Note", choice (gkp::dsp::noteNames (gkp::dsp::timeNoteCount), "1/4") }, { "Feedback level", 0 }, { "Mix", 1 }, { "Wow", 0 }, { "Saturation", 0 } };
+    const Json chamber { { "Pre-delay sync", 1 }, { "Pre-delay note", choice (gkp::dsp::noteNames (gkp::dsp::timeNoteCount), "1/16") }, { "Mix", 1 },
+                         { "Early reflections", 1 }, { "Late level", 0 }, { "Mod depth", 0 } };
+
+    struct Renamed { const char* before; const char* now; Json params; double delay; };
+
+    for (const auto& r : { Renamed { "Echo", "Echo Delay", echo, secondsOf ("1/4", 120) },
+                           Renamed { "Chamber", "Chamber Reverb", chamber, secondsOf ("1/16", 120) + 0.007 } })
+    {
+        auto plugin = ownPlugin (r.now);
+        REQUIRE (plugin);
+        CHECK (plugin->manufacturerName == "GrooveKit");
+        const auto current = plugin->createIdentifierString();
+        const auto file = current.fromFirstOccurrenceOf (r.now, false, false);        // "-<file>-<id>"
+        const auto id = current.fromLastOccurrenceOf ("-", true, false);              // "-<id>"
+
+        for (const auto& old : { "VST3-" + juce::String (r.before) + file, "VST3-" + juce::String (r.before) + "-1a2b3c4d" + id })
+        {
+            INFO (old);
+            const auto found = PluginCatalog::find (test::getEngine().getPluginManager().knownPluginList, old.toStdString());
+            REQUIRE (found);
+            CHECK (found->name == r.now);
+            CHECK (firstSound (r.now, r.params, 120, "renamed-" + juce::String (r.before).toLowerCase().toStdString(), old, r.before) - dry
+                   == Approx (r.delay).margin (0.002));
+        }
+    }
+
+    // Only GrooveKit's own: a name that never was theirs finds nothing.
+    CHECK_FALSE (PluginCatalog::find (test::getEngine().getPluginManager().knownPluginList, "VST3-Reverb-1a2b3c4d-12345678"));
 }
 
 namespace
@@ -820,7 +860,7 @@ namespace
 
 TEST_CASE ("Every Echo and Chamber preset plays, chosen by name, and every parameter has a sensible range")
 {
-    for (const auto* name : { "Echo", "Chamber" })
+    for (const auto* name : { "Echo Delay", "Chamber Reverb" })
     {
         auto instance = instanceOf (name);
         CHECK (instance->getNumPrograms() > 30);
@@ -897,7 +937,7 @@ namespace
 
 TEST_CASE ("Echo's first controls set the full delay's, and an old saved state comes back as it was")
 {
-    auto echo = instanceOf ("Echo");
+    auto echo = instanceOf ("Echo Delay");
     auto* division = parameterNamed (*echo, "Division");
     auto* mode = parameterNamed (*echo, "Mode");
     REQUIRE (division != nullptr);
@@ -936,7 +976,7 @@ TEST_CASE ("Echo's first controls set the full delay's, and an old saved state c
     juce::MemoryBlock old;
     juce::AudioProcessor::copyXmlToBinary (*wrapper, old);
 
-    auto fresh = instanceOf ("Echo");
+    auto fresh = instanceOf ("Echo Delay");
     fresh->setStateInformation (old.getData(), static_cast<int> (old.getSize()));
     CHECK (ownValue (*fresh, "note") == noteIndex ("1/16."));
     CHECK (ownValue (*fresh, "routing") == 1);    // ping-pong
@@ -951,7 +991,7 @@ TEST_CASE ("Echo's first controls set the full delay's, and an old saved state c
     juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
     juce::MemoryBlock now;
     fresh->getStateInformation (now);
-    auto again = instanceOf ("Echo");
+    auto again = instanceOf ("Echo Delay");
     again->setStateInformation (now.getData(), static_cast<int> (now.getSize()));
     CHECK (ownValue (*again, "freeMs") == Approx (6000).margin (1));
     CHECK (ownValue (*again, "note") == noteIndex ("1/16."));
@@ -959,7 +999,7 @@ TEST_CASE ("Echo's first controls set the full delay's, and an old saved state c
 
 TEST_CASE ("Echo's LFOs move what they're set to")
 {
-    auto echo = instanceOf ("Echo");
+    auto echo = instanceOf ("Echo Delay");
     const auto set = [&] (const juce::String& name, float normalised)
     {
         auto* p = parameterNamed (*echo, name);
