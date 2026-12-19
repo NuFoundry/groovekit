@@ -20,6 +20,7 @@ add_executable(gk_tests
     SamplerTests.cpp
     StackTests.cpp
     TimeEffectTests.cpp
+    DelayReverbTests.cpp
     SessionTests.cpp
     VoicesTests.cpp
     TestHelpers.cpp)

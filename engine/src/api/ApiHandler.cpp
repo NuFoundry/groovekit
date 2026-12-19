@@ -465,7 +465,22 @@ Json ApiHandler::callSession (const std::string& method, const Json& params, Cli
         if (params.contains ("group"))  options.group = readParam<std::string> (params, "group");
         if (params.contains ("label"))  options.label = readParam<std::string> (params, "label");
 
-        auto& entry = session.execute (readParam<std::vector<model::Command>> (params, "commands"), options);
+        // Effect parameters may be given by name ("note": "1/8."): turned into their values first.
+        auto named = params;
+
+        if (named.contains ("commands"))
+        {
+            try
+            {
+                effects::resolveNamedParams (named["commands"], session.getDocument());
+            }
+            catch (const std::runtime_error& e)
+            {
+                throw RpcError (invalidParams, e.what());
+            }
+        }
+
+        auto& entry = session.execute (readParam<std::vector<model::Command>> (named, "commands"), options);
         return { { "entry", entry.id }, { "label", entry.label } };
     }
 

@@ -47,6 +47,20 @@ const EffectInfo& getEffectInfo (model::BuiltinEffectKind);
 /** The catalogue as JSON, for the CLI and agent tools. */
 model::Json catalogueToJson();
 
+/** A choice parameter's value from a name: one of its choices (any case), or, for a note
+    parameter (choices "off" and the note values), any way of writing a note value
+    (gkp::dsp::parseNote: "1/8.", "1/16T", "1/24", "1/8 dotted", "2 bars"). Throws if it isn't one. */
+double choiceFromName (const ParamInfo&, const std::string& name);
+
+/** Effect parameters given by name in commands ("note": "1/8.") turned into the index they are:
+    in addEffect, addInsert and updateEffect commands for built-in effects (the effect's kind
+    looked up in `document` for an update). Throws on names that aren't a choice. */
+void resolveNamedParams (model::Json& commands, const model::Json& document);
+
+/** What a delay's or reverb's times come to at a tempo, in ms (and their note values by name),
+    for the agent to read back: {} for other effects. */
+model::Json describeTimes (const model::BuiltinEffect&, double bpm, double beatsPerBar);
+
 /** Creates and configures the Tracktion plugin for an effect. Throws on unknown or out-of-range parameters. */
 tracktion::Plugin::Ptr createEffect (tracktion::Edit&, const model::BuiltinEffect&);
 

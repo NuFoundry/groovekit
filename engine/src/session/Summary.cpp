@@ -1,5 +1,7 @@
 #include "Summary.h"
 
+#include "effects/BuiltinEffects.h"
+
 #include <cmath>
 #include <filesystem>
 #include <map>
@@ -212,6 +214,11 @@ Json summarizeProject (const Project& project)
             {
                 j["kind"] = toString (b->kind);
                 j["params"] = toJson (b->params);
+
+                // A delay's or reverb's times in ms at the song's tempo, its note values by name.
+                if (auto times = effects::describeTimes (*b, project.tempo, project.timeSignature.numerator * 4.0 / std::max (1, project.timeSignature.denominator));
+                    ! times.empty())
+                    j["times"] = times;
 
                 if (b->bypass)
                     j["bypass"] = true;

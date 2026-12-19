@@ -27,6 +27,11 @@ Ticks getSongEnd (const Project&);
     and the lanes are rows (5). Returns whether it changed anything. Safe to run on any document. */
 bool migrateProject (Json&);
 
+/** A built-in effect's params as saved before one of its parameters changed (the delay's
+    `sync` became `note`), brought up to date in place; for songs and the user's presets. True if
+    anything changed. */
+bool upgradeBuiltinParams (const std::string& kind, Json& params);
+
 /** Parses and schema-checks a document. Throws ReadError. */
 Project parseProject (const Json&);
 

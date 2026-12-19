@@ -67,19 +67,8 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
         return;
 
     // The tempo and bar where this block plays, every block, so synced times follow the song.
-    double tempo = 120, beatsPerBar = 4;
-
-    if (auto* head = getPlayHead())
-    {
-        if (auto position = head->getPosition())
-        {
-            if (auto bpm = position->getBpm())
-                tempo = *bpm > 20 ? *bpm : 120.0;
-
-            if (auto signature = position->getTimeSignature(); signature && signature->denominator > 0)
-                beatsPerBar = signature->numerator * 4.0 / signature->denominator;
-        }
-    }
+    const auto song = gkp::dsp::hostPosition (getPlayHead());
+    const auto tempo = song.bpm, beatsPerBar = song.beatsPerBar;
 
     const auto s = settingsFor (tempo, beatsPerBar);
     reverb.setSettings (s);
