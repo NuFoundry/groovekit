@@ -39,13 +39,13 @@ void Channel::reset()
     primed = false;
 }
 
-void Channel::setGains (float* current, float* step, const float* target, int count, int samples, bool snap)
+void Channel::setGains (float* current, float* step, const float* target, int count, int samples, bool snap, bool wraps)
 {
     for (int i = 0; i < count; ++i)
     {
-        // A jump of more than an octave (an endless notch wrapping from the top to the bottom, where
-        // it is silent) is taken at once rather than swept through.
-        const auto far = target[i] > current[i] * 2.2f || target[i] < current[i] * 0.45f;
+        // An endless notch wrapping from the top to the bottom (where it is silent) is taken at
+        // once rather than swept through; every other move glides, however far.
+        const auto far = wraps && (target[i] > current[i] * 2.2f || target[i] < current[i] * 0.45f);
 
         if (snap || far)
         {
@@ -143,7 +143,7 @@ void Channel::control (const Settings& s, float lfoOctaves, float modOctaves, do
             target[static_cast<size_t> (i)] = tptGain (sampleRate, corner);
         }
 
-        setGains (current, step, target.data(), count, samples, snap);
+        setGains (current, step, target.data(), count, samples, snap, false);
     };
 
     chain (centre, gainA.data(), stepA.data());
@@ -166,7 +166,7 @@ void Channel::control (const Settings& s, float lfoOctaves, float modOctaves, do
         for (int k = 0; k < maxNotches; ++k)
             notchTarget[static_cast<size_t> (k)] = tptGain (sampleRate, sweepFrequency (centre, spacing * (static_cast<float> (std::min (k, n - 1)) - 0.5f * static_cast<float> (n - 1)), sampleRate));
 
-        setGains (gainN.data(), stepN.data(), notchTarget.data(), maxNotches, samples, snap);
+        setGains (gainN.data(), stepN.data(), notchTarget.data(), maxNotches, samples, snap, false);
     }
 
     // The endless sweep: notches spread evenly in octaves over the depth, all rising (or falling)
@@ -194,7 +194,7 @@ void Channel::control (const Settings& s, float lfoOctaves, float modOctaves, do
             if (snap) depthN[i] = depthTarget[i];
         }
 
-        setGains (gainP.data(), stepP.data(), notchTarget.data(), maxNotches, samples, snap);
+        setGains (gainP.data(), stepP.data(), notchTarget.data(), maxNotches, samples, snap, true);
     }
 
     primed = true;
