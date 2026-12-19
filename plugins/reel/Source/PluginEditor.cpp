@@ -56,13 +56,19 @@ void Editor::drawPad (juce::Graphics& g, juce::Rectangle<float> area)
     const auto delay = processor.sweepNow.load() * 0.001f;
     const auto m = get (id::mix);
 
+    std::vector<float> steps;
+
+    if (get (gkp::mod::id::stepsOn) >= 0.5f)
+        for (int i = 0; i < juce::roundToInt (get (gkp::mod::id::stepCount)); ++i)
+            steps.push_back (get (gkp::mod::id::step (i)));
+
     gkp::drawSweepPicture (g, area, theme, accent, [&] (float t)
     {
         const auto f = 20.0f * std::pow (1000.0f, t);
         const auto phase = -juce::MathConstants<float>::twoPi * f * delay;
         const auto re = (1 - std::abs (m)) + m * std::cos (phase), im = m * std::sin (phase);
         return std::sqrt (re * re + im * im);
-    }, processor.lfoPhase.load(), juce::String (processor.sweepNow.load(), 2) + " ms");
+    }, processor.lfoPhase.load(), juce::String (processor.sweepNow.load(), 2) + " ms", steps);
 }
 
 } // namespace reel
