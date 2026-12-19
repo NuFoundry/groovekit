@@ -75,6 +75,7 @@ private:
     gkp::mod::BandSplit wetBand, dryBand;
     gkp::dsp::OnePole fbLow, fbHigh, colour1, colour2, loopColour;
     gkp::dsp::Smoothed feedback, mix, gain, drive;
+    float made = 1;     // the make-up for the notches' loss at the mix
     std::array<float, 2> delay {}, delayStep {}, fade {}, fadeStep {};
     float baseMs = 1, currentMs = 1, loop = 0, level = 0;
     double bouncePhase = 0;

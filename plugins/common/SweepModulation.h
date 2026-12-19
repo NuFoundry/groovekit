@@ -266,8 +266,10 @@ public:
         if (fresh && stepTarget)    stepPhase.reset (*stepTarget);
         fresh = false;
 
-        lfoPhase.begin (s.freeze ? 0.0 : interval / (period * sampleRate), lfoTarget);
-        stepPhase.begin (s.freeze ? 0.0 : interval / (stepSeconds * sampleRate), stepTarget);
+        lfoIncrement = s.freeze ? 0.0 : interval / (period * sampleRate);
+        stepIncrement = s.freeze ? 0.0 : interval / (stepSeconds * sampleRate);
+        lfoPhase.begin (lfoIncrement, lfoTarget);
+        stepPhase.begin (stepIncrement, stepTarget);
     }
 
     /** One LFO cycle, in seconds, at the block's tempo. */
@@ -295,9 +297,13 @@ public:
         return juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 48.0f);
     }
 
-    /** Every `interval` samples: the modulation now, then moved on. */
-    Output next()
+    /** Every `interval` samples: the modulation now, then moved on (by `share` of a tick, for a
+        block's shorter last one). */
+    Output next (double share = 1)
     {
+        lfoPhase.increment = lfoIncrement * share;
+        stepPhase.increment = stepIncrement * share;
+
         if (s.freeze)
             return held;
 
@@ -350,7 +356,7 @@ public:
 
 private:
     Settings s;
-    double sampleRate = 48000, bpm = 120, beatsPerBar = 4;
+    double sampleRate = 48000, bpm = 120, beatsPerBar = 4, lfoIncrement = 0, stepIncrement = 0;
     int interval = 16;
     dsp::LockedPhase lfoPhase, stepPhase;
     dsp::EnvelopeFollower follower;

@@ -129,7 +129,7 @@ public:
                     for (int i = 0; i < outerRun && outer < length; ++i)
                         modulator.key (key[static_cast<size_t> (outer++)]);
 
-                    const auto now = modulator.next();
+                    const auto now = modulator.next (static_cast<double> (run) / (interval * factor));
                     lastPhase = now.phase[0];
                     control (now, run);
                     process (left + at, right != nullptr ? right + at : nullptr, run);

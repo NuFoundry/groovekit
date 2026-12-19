@@ -99,8 +99,9 @@ void Channel::control (const Settings& s, float lfoOctaves, float modOctaves, do
     const auto fb = juce::jlimit (-0.99f, 0.99f, s.feedback);
     const auto m = juce::jlimit (-1.0f, 1.0f, s.mix);
     // The notches take power away (half of it at an even mix); a little of it is made up.
-    const auto made = std::pow (1.0f / std::sqrt ((1 - std::abs (m)) * (1 - std::abs (m)) + m * m), 0.5f);
-    const auto out = juce::Decibels::decibelsToGain (s.outputDb) * made;
+    const auto madeUp = std::pow (1.0f / std::sqrt ((1 - std::abs (m)) * (1 - std::abs (m)) + m * m), 0.5f);
+    made = madeUp;
+    const auto out = juce::Decibels::decibelsToGain (s.outputDb);
 
     if (snap)
     {
@@ -310,7 +311,8 @@ float Channel::process (float x)
     feedbackSample = gkp::dsp::flush (gkp::mod::loopClip (loop, dr));
 
     const auto out = (1 - std::abs (m)) * input + m * w;
-    return rest + out * outGain;
+    // The output gain on everything; the make-up only on the band the notches take from.
+    return (rest + out * made) * outGain;
 }
 
 void Phaser::prepare (double sampleRate)
