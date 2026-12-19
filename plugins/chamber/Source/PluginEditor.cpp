@@ -8,12 +8,38 @@ namespace
     const juce::Colour cyan (0xff4fd6e8);
 }
 
+namespace
+{
+    std::vector<gkp::PadEffectEditor::Page> chamberPages()
+    {
+        const auto notes = gkp::dsp::noteNames();
+        return {
+            { "Space",
+              { { id::decay, "Decay" }, { id::size, "Size" }, { id::predelay, "Pre-delay" }, { id::damping, "Damping" },
+                { id::lowCut, "Low cut" }, { id::highCut, "High cut" }, { id::diffusion, "Diffusion" }, { id::early, "Early" },
+                { id::modRate, "Mod rate" }, { id::modDepth, "Mod depth" }, { id::width, "Width" }, { id::duck, "Duck" }, { id::mix, "Mix" } },
+              { { id::freeze, "Freeze" }, { id::predelaySync, "Pre sync" }, { id::decaySync, "Decay sync" } },
+              { { id::algorithm, algorithmNames, "Algorithm" }, { id::predelayNote, notes, "Pre-delay note" }, { id::decayNote, notes, "Decay note" } } },
+            { "Shape",
+              { { id::density, "Density" }, { id::earlySize, "Early size" }, { id::earlyShape, "Early shape" }, { id::late, "Late" },
+                { id::lowMult, "Low decay" }, { id::lowCross, "Low x-over" }, { id::highMult, "High decay" }, { id::highCross, "High x-over" },
+                { id::shimmer, "Shimmer" }, { id::monoBass, "Mono bass" } },
+              { { id::modSync, "Mod sync" } },
+              { { id::shimmerInterval, intervalNames, "Shimmer interval" }, { id::modNote, notes, "Mod note" } } },
+            { "EQ",
+              { { id::bell1Freq, "Bell 1" }, { id::bell1Gain, "Bell 1 gain", true }, { id::bell2Freq, "Bell 2" }, { id::bell2Gain, "Bell 2 gain", true },
+                { id::lowCut, "Low cut" }, { id::highCut, "High cut" }, { id::damping, "Damping" } },
+              {}, {} },
+            { "Gate",
+              { { id::gateThreshold, "Threshold" }, { id::length, "Length" }, { id::duckRelease, "Duck release" }, { id::duck, "Duck" } },
+              { { id::gate, "Gate" }, { id::reverse, "Reverse" }, { id::lengthSync, "Length sync" }, { id::duckSync, "Duck sync" } },
+              { { id::lengthNote, notes, "Length note" }, { id::duckNote, notes, "Duck note" } } },
+        };
+    }
+}
+
 Editor::Editor (Processor& p)
-    : PadEffectEditor (p, "Chamber", "algorithmic reverb", cyan,
-        { { id::decay, "Decay" }, { id::size, "Size" }, { id::predelay, "Pre-delay" }, { id::damping, "Damping" },
-          { id::lowCut, "Low cut" }, { id::highCut, "High cut" }, { id::diffusion, "Diffusion" }, { id::early, "Early" },
-          { id::modRate, "Mod rate" }, { id::modDepth, "Mod depth" }, { id::width, "Width" }, { id::duck, "Duck" }, { id::mix, "Mix" } },
-        { { id::freeze, "Freeze" } }, {}, chamber::padParams, id::padX, id::padY),
+    : PadEffectEditor (p, "Chamber", "reverb", cyan, chamberPages(), chamber::padParams, id::padX, id::padY),
       processor (p)
 {
 }
@@ -22,11 +48,24 @@ void Editor::drawPad (juce::Graphics& g, juce::Rectangle<float> area)
 {
     // The tail over time: reflections as ticks at the start, then the fall to -60 dB, with the
     // modulation as a sway of the line. The window spans the decay and a little more.
-    const auto decay = get (id::decay), size = get (id::size), early = get (id::early), predelay = get (id::predelay) * 0.001f;
+    const auto decay = processor.decaySeconds.load(), size = get (id::size), early = get (id::early), predelay = processor.predelaySeconds.load();
     const auto window = std::max (0.5f, decay * 1.3f + predelay);
     const auto x = [&] (float t) { return area.getX() + area.getWidth() * t / window; };
     const auto y = [&] (float db) { return area.getY() + area.getHeight() * juce::jlimit (0.0f, 1.0f, -db / 60.0f); };
     const bool frozen = get (id::freeze) >= 0.5f;
+
+    // Synced, the beats behind it, so the pre-delay and the tail can be seen against them.
+    if (get (id::predelaySync) >= 0.5f || get (id::decaySync) >= 0.5f)
+    {
+        const auto beat = std::max (0.01f, processor.beatSeconds.load());
+        const auto step = window / beat > 64 ? beat * 4 : beat;
+
+        for (float t = step; t < window; t += step)
+        {
+            g.setColour (theme.line.withAlpha (0.35f));
+            g.drawVerticalLine (juce::roundToInt (x (t)), area.getY(), area.getBottom());
+        }
+    }
 
     for (float db : { -20.0f, -40.0f })
     {

@@ -14,7 +14,16 @@ class PadEffectEditor : public juce::AudioProcessorEditor, private juce::Timer
 public:
     struct KnobSpec { juce::String id, label; bool bipolar = false; };
     struct ToggleSpec { juce::String id, label; };
-    struct ChoiceSpec { juce::String id; juce::StringArray labels; };
+    struct ChoiceSpec { juce::String id; juce::StringArray labels; juce::String caption = {}; };
+
+    /** A page of controls, chosen by a tab above them when there's more than one. */
+    struct Page
+    {
+        juce::String name;
+        std::vector<KnobSpec> knobs;
+        std::vector<ToggleSpec> toggles;
+        std::vector<ChoiceSpec> choices;
+    };
 
     /** padParams: the float parameters the pad's axes can be given (ids). xId and yId: the
         parameters holding the current choice (choice parameters whose options are padParams'
@@ -22,6 +31,10 @@ public:
     PadEffectEditor (PresetProcessor&, const juce::String& name, const juce::String& subtitle, juce::Colour accent,
                      std::vector<KnobSpec> knobs, std::vector<ToggleSpec> toggles, std::vector<ChoiceSpec> choices,
                      std::vector<juce::String> padParams, const juce::String& xId, const juce::String& yId);
+
+    /** The same with the controls on pages. */
+    PadEffectEditor (PresetProcessor&, const juce::String& name, const juce::String& subtitle, juce::Colour accent,
+                     std::vector<Page> pages, std::vector<juce::String> padParams, const juce::String& xId, const juce::String& yId);
     ~PadEffectEditor() override;
 
     void paint (juce::Graphics&) override;
@@ -44,10 +57,20 @@ private:
     const juce::String title, subtitle;
     LookAndFeel look;
     PresetBar presets;
-    std::vector<std::unique_ptr<Knob>> knobs;
-    std::vector<std::unique_ptr<juce::TextButton>> toggles;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> toggleAttachments;
-    std::vector<std::unique_ptr<ChoiceBox>> choices;
+    struct PageControls
+    {
+        juce::String name;
+        std::vector<std::unique_ptr<Knob>> knobs;
+        std::vector<std::unique_ptr<juce::TextButton>> toggles;
+        std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> toggleAttachments;
+        std::vector<std::unique_ptr<ChoiceBox>> choices;
+        juce::StringArray captions;
+    };
+
+    std::vector<PageControls> pages;
+    std::vector<std::unique_ptr<juce::TextButton>> tabs;
+    std::vector<std::pair<juce::Rectangle<int>, juce::String>> captionAreas;
+    size_t currentPage = 0;
     std::vector<juce::String> padParams;
     std::unique_ptr<ChoiceBox> xChoice, yChoice;
     std::unique_ptr<XYPad> pad;
@@ -57,6 +80,7 @@ private:
 
     void timerCallback() override;
     void rebuildPad();
+    void showPage (size_t);
 };
 
 } // namespace gkp
