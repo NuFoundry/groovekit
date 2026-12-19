@@ -81,7 +81,7 @@ private:
     std::array<float, maxStages> outA {}, outB {};
     std::array<float, maxNotches> outN {}, outP {};
 
-    void setGains (float* current, float* step, const float* target, int count, int samples, bool snap);
+    void setGains (float* current, float* step, const float* target, int count, int samples, bool snap, bool wraps);
 };
 
 /** Both sides, with the stereo modes. */
