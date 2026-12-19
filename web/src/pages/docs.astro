@@ -13,7 +13,7 @@ const layers = [
   ["engine/", "C++ · JUCE 8 · Tracktion Engine", "The audio process. Owns the project: playback, recording, offline rendering, plugin hosting, the sample library and its classifier, listening (the models that hear samples and references), song maps, the change history. Serves JSON-RPC over a local WebSocket, one project per engine."],
   ["ui/", "React 19 · zustand · Tauri", "The window. A client of the engine: it sends commands and renders the live state it gets back. Playlist, channel rack, piano roll, mixer, browser, the agent chat (which calls Anthropic’s API with your key and the same tools as the MCP server)."],
   ["mcp/", "TypeScript · Node 24", `The MCP server: ${TOOL_COUNT} tools for Claude Code or any MCP client. Each tool is a few engine calls; the edit tool turns a list of typed commands into one atomic, undoable change. Starts its own engine when no app is serving the project.`],
-  ["plugins/", "C++ · JUCE VST3", "Triad, Quartet, Sextet, Chamber and Echo, with shared panel, widget, preset and DSP code in plugins/common. Bundled with the app and found by the engine without a scan."],
+  ["plugins/", "C++ · JUCE VST3", "Triad, Quartet, Sextet, Chamber Reverb and Echo Delay, with shared panel, widget, preset and DSP code in plugins/common. Bundled with the app and found by the engine without a scan."],
   ["schema/", "JSON Schema → TypeScript and C++", "The project model and every command, generated for both sides, so the engine, the UI and the agent agree on every field and default."],
 ];
 ---

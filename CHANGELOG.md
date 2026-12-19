@@ -26,6 +26,13 @@ exist are always listed here.
   for the sweeps (Echo's and Chamber's choices stay as they were).
 - The duck now follows tempo changes in the song (it used to keep the tempo of the song's start).
 
+### Renamed
+
+- Every effect's name now says what it is: Echo is shown as **Echo Delay** and Chamber as
+  **Chamber Reverb**, in the app, the presets, the plugin windows and the agent's instructions.
+  Only the names changed: songs that use Echo or Chamber load and sound as before, with their
+  presets and parameters.
+
 ### Changed sound in existing songs
 
 Songs that use the phaser load into the Simple Phaser with the same `depth`, `rate` and
