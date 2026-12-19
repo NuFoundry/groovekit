@@ -421,6 +421,8 @@ export interface PluginEffect {
   bypass?: boolean;
   /** How much of the effect is heard: 0 is the signal as it comes in, 1 only the effect's output (delay-compensated, so it works for any effect). Automatable as the effect parameter "mix". */
   mix?: number;
+  /** A channel or insert whose sound goes to the plugin's sidechain input (its second input, as hosts route a key): Swirl Phaser's and Reel Flanger's envelope follows it when its "Envelope source" is Sidechain (the kick driving the sweep). A channel that plays audio clips can't: key from its insert. An insert can't key from itself or from an insert it feeds. Plugins without a sidechain input ignore it. */
+  sidechain?: Id;
 }
 
 export type Effect = BuiltinEffect | PluginEffect;

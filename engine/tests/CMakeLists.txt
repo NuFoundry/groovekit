@@ -19,6 +19,8 @@ add_executable(gk_tests
     MusicTests.cpp
     SamplerTests.cpp
     StackTests.cpp
+    SweepEffectTests.cpp
+    SweepPluginTests.cpp
     TimeEffectTests.cpp
     SessionTests.cpp
     VoicesTests.cpp
@@ -26,12 +28,16 @@ add_executable(gk_tests
 
 target_link_libraries(gk_tests PRIVATE gk_engine Catch2::Catch2WithMain)
 
-# Echo's and Chamber's DSP, tested as it is, outside the plugins.
-target_sources(gk_tests PRIVATE ${PROJECT_SOURCE_DIR}/plugins/echo/Source/Delay.cpp ${PROJECT_SOURCE_DIR}/plugins/chamber/Source/Reverb.cpp)
+# Echo's, Chamber's, Swirl's and Reel's DSP (and the last two's parameters and presets), tested as
+# it is, outside the plugins.
+set(GK_SWEEP_SOURCES
+    ${PROJECT_SOURCE_DIR}/plugins/swirl/Source/Phaser.cpp ${PROJECT_SOURCE_DIR}/plugins/swirl/Source/Parameters.cpp ${PROJECT_SOURCE_DIR}/plugins/swirl/Source/Presets.cpp
+    ${PROJECT_SOURCE_DIR}/plugins/reel/Source/Flanger.cpp ${PROJECT_SOURCE_DIR}/plugins/reel/Source/Parameters.cpp ${PROJECT_SOURCE_DIR}/plugins/reel/Source/Presets.cpp)
+target_sources(gk_tests PRIVATE ${PROJECT_SOURCE_DIR}/plugins/echo/Source/Delay.cpp ${PROJECT_SOURCE_DIR}/plugins/chamber/Source/Reverb.cpp ${GK_SWEEP_SOURCES})
 target_include_directories(gk_tests PRIVATE ${PROJECT_SOURCE_DIR}/plugins ${PROJECT_SOURCE_DIR}/plugins/common)
 # Optimised even in Debug (as third-party code is), so the tests run quickly and the CPU test
 # measures what plays; not with MSVC, whose Debug run-time checks don't go with optimisation.
-set(GK_PLUGIN_DSP ${PROJECT_SOURCE_DIR}/plugins/echo/Source/Delay.cpp ${PROJECT_SOURCE_DIR}/plugins/chamber/Source/Reverb.cpp)
+set(GK_PLUGIN_DSP ${PROJECT_SOURCE_DIR}/plugins/echo/Source/Delay.cpp ${PROJECT_SOURCE_DIR}/plugins/chamber/Source/Reverb.cpp ${GK_SWEEP_SOURCES})
 set_source_files_properties(${GK_PLUGIN_DSP} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT MSVC)
     set_source_files_properties(${GK_PLUGIN_DSP} PROPERTIES COMPILE_OPTIONS "-O2")

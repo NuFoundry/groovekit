@@ -1798,19 +1798,22 @@ struct PluginEffect
     bool bypass = false;
     /** How much of the effect is heard: 0 is the signal as it comes in, 1 only the effect's output (delay-compensated, so it works for any effect). Automatable as the effect parameter "mix". */
     double mix = 1;
+    /** A channel or insert whose sound goes to the plugin's sidechain input (its second input, as hosts route a key): Swirl Phaser's and Reel Flanger's envelope follows it when its "Envelope source" is Sidechain (the kick driving the sweep). A channel that plays audio clips can't: key from its insert. An insert can't key from itself or from an insert it feeds. Plugins without a sidechain input ignore it. */
+    std::optional<Id> sidechain;
 
     bool operator== (const PluginEffect&) const = default;
 };
 
 inline void readValue (Reader& r, const Json& j, PluginEffect& out)
 {
-    r.expectObject (j, { "type", "id", "plugin", "bypass", "mix" });
+    r.expectObject (j, { "type", "id", "plugin", "bypass", "mix", "sidechain" });
 
     r.required (j, "type", [&] (const Json& v) { r.checkConst (v, "plugin"); });
     r.required (j, "id", [&] (const Json& v) { readValue (r, v, out.id); r.checkPattern (out.id, "^[A-Za-z0-9_.-]{1,64}$"); });
     r.required (j, "plugin", [&] (const Json& v) { readValue (r, v, out.plugin); });
     r.optional (j, "bypass", [&] (const Json& v) { readValue (r, v, out.bypass); });
     r.optional (j, "mix", [&] (const Json& v) { readValue (r, v, out.mix); r.checkMin (out.mix, 0); r.checkMax (out.mix, 1); });
+    r.optional (j, "sidechain", [&] (const Json& v) { readValue (r, v, out.sidechain.emplace()); r.checkPattern (*out.sidechain, "^[A-Za-z0-9_.-]{1,64}$"); });
 }
 
 inline Json toJson (const PluginEffect& v)
@@ -1821,6 +1824,9 @@ inline Json toJson (const PluginEffect& v)
     j["plugin"] = toJson (v.plugin);
     j["bypass"] = toJson (v.bypass);
     j["mix"] = toJson (v.mix);
+
+    if (v.sidechain)
+        j["sidechain"] = toJson (*v.sidechain);
     return j;
 }
 
