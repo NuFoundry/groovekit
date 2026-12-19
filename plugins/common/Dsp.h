@@ -400,12 +400,12 @@ inline int parseNote (const juce::String& text)
     if (t.endsWith ("bars") || t.endsWith ("bar"))
     {
         const auto count = t.upToFirstOccurrenceOf ("bar", false, false);
+
+        if (! count.containsOnly ("0123456789"))   // "1/2 bar", "1.5 bars"
+            return -1;
+
         const auto n = count.isEmpty() ? 1 : count.getIntValue();
-
-        if (n == 1)
-            return findNote ("1/1");
-
-        return count.containsOnly ("0123456789") ? findNote (juce::String (n) + " bars") : -1;
+        return n == 1 ? findNote ("1/1") : findNote (juce::String (n) + " bars");
     }
 
     if (! t.startsWith ("1/"))

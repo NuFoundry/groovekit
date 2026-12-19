@@ -32,6 +32,10 @@ bool migrateProject (Json&);
     anything changed. */
 bool upgradeBuiltinParams (const std::string& kind, Json& params);
 
+/** Whether a song still has built-in effect params from before they changed (the delay's
+    `sync`): its history was recorded against them and can't be undone after the update. */
+bool hasOldBuiltinParams (const Json&);
+
 /** Parses and schema-checks a document. Throws ReadError. */
 Project parseProject (const Json&);
 

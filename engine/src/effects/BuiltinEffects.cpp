@@ -449,6 +449,9 @@ void resolveNamedParams (model::Json& commands, const model::Json& document)
     if (! commands.is_array())
         return;
 
+    // Effects added earlier in the same batch, for updates of them: insert/effect -> kind.
+    std::map<std::string, std::string> added;
+
     for (auto& c : commands)
     {
         if (! c.is_object())
@@ -457,7 +460,12 @@ void resolveNamedParams (model::Json& commands, const model::Json& document)
         const auto type = c.value ("type", "");
 
         if (type == "addEffect" && c.contains ("effect"))
+        {
             resolveEffect (c["effect"]);
+
+            if (c["effect"].is_object() && c["effect"].value ("type", "") == "builtin")
+                added[c.value ("insert", "") + "/" + c["effect"].value ("id", "")] = c["effect"].value ("kind", "");
+        }
 
         if (type == "addInsert" && c.contains ("insert") && c["insert"].contains ("effects") && c["insert"]["effects"].is_array())
             for (auto& e : c["insert"]["effects"])
@@ -465,8 +473,14 @@ void resolveNamedParams (model::Json& commands, const model::Json& document)
 
         if (type == "updateEffect" && c.contains ("changes") && c["changes"].is_object() && c["changes"].contains ("params"))
         {
-            // The effect as the song has it, for its kind.
+            // The effect as the song has it (or as this batch added it), for its kind.
             const auto insert = c.value ("insert", ""), id = c.value ("effect", "");
+
+            if (auto it = added.find (insert + "/" + id); it != added.end())
+            {
+                resolveParams (it->second, c["changes"]["params"]);
+                continue;
+            }
 
             if (! document.contains ("mixer") || ! document["mixer"].contains ("inserts"))
                 continue;
@@ -497,7 +511,7 @@ model::Json describeTimes (const model::BuiltinEffect& effect, double bpm, doubl
     // A time: its note value by name (or "off") and what it comes to now.
     const auto time = [&] (const char* noteId, const char* key, double freeSeconds, double longest)
     {
-        const auto note = static_cast<int> (std::lround (param (noteId))) - 1;
+        const auto note = std::min (static_cast<int> (std::lround (param (noteId))) - 1, gkp::dsp::timeNoteCount - 1);
         const auto seconds = gkp::dsp::syncedSeconds (note, freeSeconds, bpm, beatsPerBar, longest);
         out[key] = ms (seconds);
 

@@ -189,7 +189,7 @@ TEST_CASE ("Note values parse by name, counting name and in words, and round-tri
         CHECK (dsp::parseNote (text) == dsp::findNote (name));
     }
 
-    for (const auto* bad : { "", "off", "1/7.", "3 bars", "1/0", "quarter", "1/9" })
+    for (const auto* bad : { "", "off", "1/7.", "3 bars", "1/0", "quarter", "1/9", "1/2 bar", "1.5 bars", "1/4 bar" })
     {
         INFO (bad);
         CHECK (dsp::parseNote (bad) == -1);
@@ -719,6 +719,9 @@ TEST_CASE ("The Delay and Reverb: every parameter automatable, presets by name, 
     model::BuiltinEffect reverb;
     reverb.kind = BuiltinEffectKind::reverb;
     reverb.params = { { "preDelayNote", note ("1/16") }, { "decayNote", note ("1/1") } };
+    delay.params["note"] = 40;   // out of range in a hand-edited song: held at the longest it has
+    CHECK (effects::describeTimes (delay, 120, 4)["note"] == "8 bars");
+
     times = effects::describeTimes (reverb, 140, 4);
     CHECK (times["preDelayMs"] == Approx (107.1).margin (0.05));
     CHECK (times["decayMs"] == Approx (1714.3).margin (0.05));
@@ -743,7 +746,9 @@ TEST_CASE ("Effect parameters can be given by name in commands")
         { "type": "addEffect", "insert": "bus", "effect": { "type": "builtin", "id": "d", "kind": "delay", "params": { "note": "1/16T", "feedback": 30 } } },
         { "type": "updateEffect", "insert": "bus", "effect": "r", "changes": { "params": { "preDelayNote": "1/32", "decayNote": "2 bars", "type": "room" } } }
     ])");
+    commands.push_back (Json::parse (R"({ "type": "updateEffect", "insert": "bus", "effect": "d", "changes": { "params": { "note": "1/4" } } })"));
     effects::resolveNamedParams (commands, doc);
+    CHECK (commands[2]["changes"]["params"]["note"] == note ("1/4"));   // added in the same batch
     CHECK (commands[0]["effect"]["params"]["note"] == note ("1/16T"));
     CHECK (commands[0]["effect"]["params"]["feedback"] == 30);
     CHECK (commands[1]["changes"]["params"]["preDelayNote"] == note ("1/32"));
@@ -762,6 +767,18 @@ TEST_CASE ("A song saved with the first delay's sync loads with its note, automa
         CHECK (model::upgradeBuiltinParams ("delay", params));
         CHECK_FALSE (params.contains ("sync"));
         CHECK (params["note"] == (i == 0 ? 0.0 : note (oldNames[i])));
+    }
+
+    // A delay at its defaults saves no params, but its automation of sync moves along too.
+    {
+        auto doc = Json::parse (R"({ "schemaVersion": 5, "mixer": { "inserts": [ { "id": "bus", "effects": [ { "type": "builtin", "id": "d", "kind": "delay" } ] } ] },
+            "playlist": { "clips": [ { "type": "automation", "target": { "scope": "effect", "insert": "bus", "effect": "d", "param": "sync" },
+                                       "points": [ { "time": 0, "value": 8 } ] } ] } })");
+        CHECK (model::hasOldBuiltinParams (doc));
+        model::migrateProject (doc);
+        CHECK (doc["playlist"]["clips"][0]["target"]["param"] == "note");
+        CHECK (doc["playlist"]["clips"][0]["points"][0]["value"] == note ("1/4"));
+        CHECK_FALSE (model::hasOldBuiltinParams (doc));
     }
 
     const auto file = test::tempDir() / "old-delay.json";

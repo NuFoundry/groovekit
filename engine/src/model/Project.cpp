@@ -161,11 +161,13 @@ namespace
                         changed = true;
                     }
 
-                    if (effect.value ("type", "") == "builtin" && effect.value ("kind", "") == "delay" && effect.contains ("params")
-                        && upgradeBuiltinParams ("delay", effect["params"]))
+                    // Any delay: one left at its defaults saves no params, but its automation may name sync.
+                    if (effect.value ("type", "") == "builtin" && effect.value ("kind", "") == "delay")
                     {
                         delays.insert ({ insert.value ("id", ""), effect.value ("id", "") });
-                        changed = true;
+
+                        if (effect.contains ("params") && upgradeBuiltinParams ("delay", effect["params"]))
+                            changed = true;
                     }
 
                     if (effect.value ("type", "") != "builtin" || effect.value ("kind", "") != "eq")
@@ -598,6 +600,25 @@ bool upgradeBuiltinParams (const std::string& kind, Json& params)
 
     params.erase ("sync");
     return true;
+}
+
+bool hasOldBuiltinParams (const Json& doc)
+{
+    // A delay's params, or automation of a delay, naming the first sync.
+    if (doc.contains ("mixer") && doc["mixer"].contains ("inserts"))
+        for (auto& insert : doc["mixer"]["inserts"])
+            if (insert.contains ("effects"))
+                for (auto& effect : insert["effects"])
+                    if (effect.value ("kind", "") == "delay" && effect.contains ("params") && effect["params"].contains ("sync"))
+                        return true;
+
+    if (doc.contains ("playlist") && doc["playlist"].contains ("clips"))
+        for (auto& clip : doc["playlist"]["clips"])
+            if (clip.value ("type", "") == "automation" && clip.contains ("target") && clip["target"].value ("scope", "") == "effect"
+                && clip["target"].value ("param", "") == "sync")
+                return true;
+
+    return false;
 }
 
 bool migrateProject (Json& doc)

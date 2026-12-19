@@ -133,13 +133,14 @@ std::unique_ptr<Session> Session::open (const std::filesystem::path& dir)
     if (! exists)
         doc["patterns"].push_back ({ { "id", "pattern" }, { "name", "Pattern 1" }, { "length", 3840 }, { "notes", Json::array() } });
 
-    // A song from an older GrooveKit is converted. From before rows (5), its history is set aside:
-    // its changes were recorded against the old layout and names and can't be undone in the new
-    // ones.
+    // A song from an older GrooveKit is converted. From before rows (5), or with the delay's first
+    // sync, its history is set aside: its changes were recorded against the old layout and names
+    // and can't be undone in the new ones.
     const auto version = doc.value ("schemaVersion", 0);
+    const bool oldParams = exists && hasOldBuiltinParams (doc);
     const bool migrating = exists && migrateProject (doc);
 
-    if (migrating && version < 5 && std::filesystem::exists (dir / historyFileName))
+    if (migrating && (version < 5 || oldParams) && std::filesystem::exists (dir / historyFileName))
     {
         std::error_code ec;
         std::filesystem::rename (dir / historyFileName, dir / "history-before-update.jsonl", ec);
