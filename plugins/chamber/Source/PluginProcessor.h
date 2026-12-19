@@ -20,9 +20,13 @@ public:
     double getTailLengthSeconds() const override        { return 30.0; }
 
     std::atomic<float> inputLevel { 0 };
+    std::atomic<float> predelaySeconds { 0.01f }, decaySeconds { 2.5f }, beatSeconds { 0.5f };
 
 private:
     Reverb reverb;
+
+    /** The settings at a tempo and bar length: synced times worked out there. */
+    Settings settingsFor (double bpm, double beatsPerBar);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Processor)
 };

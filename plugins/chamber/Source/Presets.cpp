@@ -3,6 +3,14 @@
 namespace chamber
 {
 
+namespace
+{
+    /** A note length's index, by its name. */
+    float note (const char* name)   { return static_cast<float> (gkp::dsp::findNote (name)); }
+}
+
+// Algorithms: 0 chamber, 1 room, 2 hall, 3 plate, 4 vintage, 5 shimmer, 6 huge. Shimmer
+// intervals: 0 octave up, 1 fifth up, 2 octave and fifth, 3 octave down.
 const std::vector<gkp::Preset>& getPresets()
 {
     static const std::vector<gkp::Preset> presets {
@@ -44,6 +52,36 @@ const std::vector<gkp::Preset>& getPresets()
         { "Special: Spring-ish", { { "size", 0.3f }, { "decay", 1.6f }, { "predelay", 0 }, { "damping", 6000 }, { "lowCut", 200 }, { "highCut", 6000 }, { "diffusion", 0.2f }, { "early", 0.3f }, { "modRate", 3 }, { "modDepth", 0.9f }, { "mix", 0.35f } } },
         { "Special: Mono Box", { { "size", 0.1f }, { "decay", 0.25f }, { "damping", 5000 }, { "early", 1 }, { "width", 0 }, { "mix", 0.3f } } },
         { "Special: Wide Shimmerless", { { "size", 0.85f }, { "decay", 6 }, { "damping", 12000 }, { "lowCut", 400 }, { "diffusion", 1 }, { "early", 0 }, { "modRate", 0.6f }, { "modDepth", 0.6f }, { "width", 1 }, { "mix", 0.5f } } },
+
+        { "Algorithms: Room", { { "algorithm", 1 }, { "size", 0.4f }, { "decay", 0.8f }, { "predelay", 5 }, { "damping", 7000 }, { "early", 0.7f }, { "mix", 0.25f } } },
+        { "Algorithms: Hall", { { "algorithm", 2 }, { "size", 0.7f }, { "decay", 3.2f }, { "predelay", 25 }, { "damping", 5500 }, { "lowMult", 1.3f }, { "highMult", 0.6f }, { "mix", 0.35f } } },
+        { "Algorithms: Plate", { { "algorithm", 3 }, { "size", 0.5f }, { "decay", 2.2f }, { "damping", 12000 }, { "lowCut", 150 }, { "diffusion", 1 }, { "modDepth", 0.4f }, { "mix", 0.3f } } },
+        { "Algorithms: Vintage Digital", { { "algorithm", 4 }, { "size", 0.6f }, { "decay", 2.5f }, { "predelay", 20 }, { "damping", 6000 }, { "mix", 0.35f } } },
+        { "Algorithms: Shimmer", { { "algorithm", 5 }, { "size", 0.85f }, { "decay", 6 }, { "predelay", 30 }, { "damping", 9000 }, { "lowCut", 200 }, { "shimmer", 0.5f }, { "mix", 0.45f } } },
+        { "Algorithms: Huge Space", { { "algorithm", 6 }, { "size", 1 }, { "decay", 14 }, { "predelay", 60 }, { "damping", 4000 }, { "lowCut", 120 }, { "modDepth", 0.6f }, { "mix", 0.5f } } },
+
+        { "Drums: Drum Room", { { "algorithm", 1 }, { "size", 0.3f }, { "decay", 0.6f }, { "predelay", 3 }, { "damping", 6000 }, { "lowCut", 150 }, { "early", 0.9f }, { "earlySize", 0.4f }, { "monoBass", 150 }, { "mix", 0.25f } } },
+        { "Drums: Snare Plate Synced", { { "algorithm", 3 }, { "size", 0.45f }, { "decaySync", 1 }, { "decayNote", note ("1/4.") }, { "predelaySync", 1 }, { "predelayNote", note ("1/64") },
+                                          { "damping", 10000 }, { "lowCut", 250 }, { "mix", 0.35f } } },
+        { "Drums: Gated Snare", { { "algorithm", 1 }, { "size", 0.8f }, { "decay", 2 }, { "damping", 9000 }, { "diffusion", 1 }, { "early", 0.8f },
+                                   { "gate", 1 }, { "gateThreshold", -30 }, { "lengthSync", 1 }, { "lengthNote", note ("1/8") }, { "mix", 0.45f } } },
+        { "Drums: Eighties Gate", { { "algorithm", 4 }, { "size", 0.9f }, { "decay", 3 }, { "damping", 8000 }, { "early", 1 }, { "gate", 1 }, { "gateThreshold", -36 }, { "length", 280 }, { "mix", 0.5f } } },
+        { "Drums: Kick Tail in Time", { { "algorithm", 1 }, { "size", 0.3f }, { "decaySync", 1 }, { "decayNote", note ("1/8") }, { "lowCut", 40 }, { "highCut", 2500 }, { "monoBass", 200 }, { "width", 0.3f }, { "mix", 0.2f } } },
+
+        { "Vocals: Vocal Hall", { { "algorithm", 2 }, { "size", 0.65f }, { "decay", 2.4f }, { "predelaySync", 1 }, { "predelayNote", note ("1/16") }, { "damping", 7000 },
+                                   { "lowCut", 220 }, { "bell1Freq", 350 }, { "bell1Gain", -4 }, { "duck", 0.5f }, { "duckSync", 1 }, { "duckNote", note ("1/8") }, { "mix", 0.35f } } },
+        { "Vocals: Vocal Plate", { { "algorithm", 3 }, { "size", 0.45f }, { "decay", 1.8f }, { "predelaySync", 1 }, { "predelayNote", note ("1/32") }, { "damping", 9000 }, { "lowCut", 200 },
+                                    { "bell2Freq", 5000 }, { "bell2Gain", 2 }, { "mix", 0.3f } } },
+
+        { "Synced: Pre-delay Sixteenth", { { "size", 0.6f }, { "decay", 2 }, { "predelaySync", 1 }, { "predelayNote", note ("1/16") }, { "lowCut", 200 }, { "mix", 0.35f } } },
+        { "Synced: Tail of a Bar", { { "algorithm", 2 }, { "size", 0.7f }, { "decaySync", 1 }, { "decayNote", note ("1/1") }, { "predelaySync", 1 }, { "predelayNote", note ("1/32") }, { "lowCut", 200 }, { "mix", 0.4f } } },
+        { "Synced: Half-bar Wash", { { "algorithm", 6 }, { "size", 0.8f }, { "decaySync", 1 }, { "decayNote", note ("1/2") }, { "modSync", 1 }, { "modNote", note ("1/1") }, { "lowCut", 250 }, { "mix", 0.4f } } },
+
+        { "Special: Shimmer Pad", { { "algorithm", 5 }, { "size", 1 }, { "decay", 10 }, { "predelay", 40 }, { "damping", 10000 }, { "lowCut", 300 }, { "shimmer", 0.7f },
+                                     { "modDepth", 0.5f }, { "highMult", 0.8f }, { "mix", 0.55f } } },
+        { "Special: Fifth Shimmer", { { "algorithm", 5 }, { "size", 0.9f }, { "decay", 7 }, { "shimmer", 0.5f }, { "shimmerInterval", 1 }, { "lowCut", 250 }, { "mix", 0.45f } } },
+        { "Special: Reverse Swell", { { "algorithm", 2 }, { "size", 0.8f }, { "decay", 3 }, { "reverse", 1 }, { "lengthSync", 1 }, { "lengthNote", note ("1/2") }, { "lowCut", 200 }, { "mix", 0.5f } } },
+        { "Special: Dark Low Bloom", { { "algorithm", 2 }, { "size", 0.8f }, { "decay", 4 }, { "lowMult", 2 }, { "lowCross", 300 }, { "highMult", 0.35f }, { "damping", 4000 }, { "monoBass", 120 }, { "mix", 0.35f } } },
     };
 
     return presets;

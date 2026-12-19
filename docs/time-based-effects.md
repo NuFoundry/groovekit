@@ -3,7 +3,8 @@
 Research and plan for GrooveKit's delays and reverbs, December 2026: what they do today, why
 their timing doesn't follow the song, what professional delays and reverbs offer, and the four
 effects to build (Simple Delay, Simple Reverb, Complex Delay, Complex Reverb), every time
-synced to the song's tempo.
+synced to the song's tempo. Section 4 says what has been built: Echo and Chamber as the complex
+delay and reverb. Section 1 describes them as they were before.
 
 This is internal research, so it names other products where it compares features. Those names
 stay here: the README, the UI, the agent's instructions, code comments and the website never
@@ -202,6 +203,111 @@ or `bug`, and a roadmap label):
 6. **Agent control and automation for the delays and reverbs** (`feature`, `roadmap/v1`).
 
 The full texts with acceptance criteria are in `docs/time-based-effects-issues.md` until they are filed.
+
+## 4. Built: Echo and Chamber as the complex delay and reverb
+
+December 2026: Echo became the Complex Delay (#59) and Chamber the Complex Reverb (#60). They keep
+their names and plugin ids; whether they are renamed is still Paul's decision. Every parameter is
+a plugin parameter, so it is automatable and set by name like any other (describe_plugin lists
+them); presets are chosen by name.
+
+### Shared pieces (`plugins/common`)
+
+- `Dsp.h`: `noteValues()`, the plugins' list of note lengths, shortest first: 1/64 to 1/1 straight,
+  dotted (`.`) and triplet (`T`), quintuplets (`Q`) and septuplets (`S`) for 1/16, 1/8 and 1/4,
+  and 2, 4 and 8 bars (as long as the time signature makes a bar). `noteSeconds` gives a length at a
+  tempo; `findNote` finds one by name (the older list's "2/1" is two bars). Indices are stored in
+  songs, so the list only grows at its end. The engine's built-in effects don't use it yet (#53).
+- `PitchShifter` (two crossfaded read heads; a ratio of -1 reverses), `Bell` (peaking biquad),
+  `Allpass::processExact` (a true all-pass, safe inside a feedback loop; `process` lifts some
+  frequencies a little and stays as it was for the sounds that use it) and `flush` (no denormals in
+  feedback paths).
+- `PresetProcessor::alias`: a parameter kept for old songs passes its value on to the one that
+  replaced it, when it is set and when an older saved state is loaded.
+- The effect window has pages (tabs) when there are more controls than fit, and captions over its
+  drop-downs.
+
+### Echo (`plugins/echo`)
+
+Both delay lines hold 20 s; a synced time longer than that (eight bars below 96 BPM) is held at 20 s.
+The tempo and time signature are read from the host every block, and the settings worked out again
+every 32 samples, so the LFOs move smoothly and a tempo change is followed at once. A synced delay
+starts on its time (no glide in from the default when playback starts).
+
+| Parameter (name) | Range, default | What it does |
+|---|---|---|
+| Routing | Stereo, Ping-pong, Dual, Mid/side; Stereo | Mid/side delays the middle and the sides on their own lines |
+| Sync, Note | on; 30 note lengths, 1/8. | Synced time |
+| Delay time | 1 ms-10 s, 375 ms | Free time (Sync off) |
+| Link, Right note, Right time | on; 1/8.; 375 ms | Off: the right (or side) line has its own time |
+| Right ratio | 25-200%, 100% | Linked, in Dual and Mid/side: the right time as a share of the left |
+| Time change | Glide, Crossfade, Jump; Glide | What a changed time does: repitch, a 50 ms crossfade, or a jump |
+| Feedback level | 0-120%, 45% | Over 100% it sings; a soft limiter in the loop keeps it under 0 dBFS |
+| Crossfeed | 0-100%, 0 | Stereo: each side feeding the other |
+| Character, Age | Digital, Tape, Analogue, Lo-fi; Digital; 0-100%, 30% | Tape: highs wear off, leaning saturation, hiss, more wow and flutter. Analogue (bucket brigade): darker, squeezed, noise breathing with the signal. Lo-fi: lower rate and fewer bits. Age sets how much |
+| Wow, Wow rate, Wow sync, Wow note, Flutter | 15%, 0.5 Hz, off, 1/1, 0 | Slow and fast pitch movement of the repeats |
+| Filter, Low cut, High cut, Resonance | Gentle (6 dB) or Resonant (12 dB); 120 Hz; 6 kHz; 30% | Filters in the loop (a band between the two cuts) |
+| Bell freq, Bell gain | 1 kHz; -18 to +18 dB, 0 | A bell in the loop |
+| Saturation, Drive | 20%; Soft, Hard, Tube, Fold | Drive in the loop and its curve |
+| Diffusion, Diffusion size | 0; 50% | Smear of the repeats; size moves its lengths over two octaves |
+| Pitch, Reverse | -12 to +12 semitones, 0; off | Pitch shift in the loop; repeats played backwards in windows as long as the delay (up to 4 s) |
+| Taps, Tap note, Groove, Feel, Taper, Spread | off (2-16); 1/16; 0; 0; 50%; 50% | Multi-tap: the repeats are taps a tap note apart, the pattern going round with the feedback; groove swings every other tap, feel rushes or drags them, taper fades them, spread pans them apart |
+| Tap 1-16 level, pan, tone | 100%; centre; 20 kHz | Each tap's own level, pan and low-pass |
+| LFO 1-2 rate, sync, note, shape, target, depth | 0.5 Hz; off; 1/1; Sine...Drift; None; 0 | Two LFOs (free, or synced and locked to the song's beats while it plays) moving Time, Feedback, Low cut, High cut, Saturation, Wow, Diffusion, Pitch, Crossfeed, Width or Mix |
+| Duck, Duck threshold, Duck release, Duck sync, Duck note | 0; off; 200 ms; off; 1/8 | The repeats duck under the input |
+| Input gate | off (-80 dB) to 0 dB | Only what's louder goes into the delay |
+| Width, Freeze, Mix, Pad X, Pad Y | as before | |
+
+Kept for older songs, passing their values on: Mode (to Routing), Division (to Note, by name),
+Time (to Delay time) and Feedback (to Feedback level), with their old names and ranges, so songs
+setting them by name sound as they did. 56 presets: the 35 before, moved to the new controls,
+and tape, analogue, lo-fi, multi-tap, reverse, pitch, mid/side, gated, filtered and ducked ones.
+
+### Chamber (`plugins/chamber`)
+
+Every new parameter's default leaves the sound as it was. Pre-delay holds up to 2 s.
+
+| Parameter (name) | Range, default | What it does |
+|---|---|---|
+| Algorithm | Chamber, Room, Hall, Plate, Vintage, Shimmer, Huge; Chamber | The network's character: line lengths, reflections, smear, movement, density; Vintage narrows the band and goes to a lower rate and 12 bits; Shimmer pitches the tail and feeds it back; Huge is two and a half times as long |
+| Pre-delay sync, Pre-delay note | off; 1/32 | Pre-delay in note lengths |
+| Decay sync, Decay note | off; 1/2 | The tail falls 60 dB within the note |
+| Density | 0 | All-passes inside the loop: a denser tail sooner |
+| Early size, Early shape, Late level | 50%; 50% (as before; lower falls faster, higher builds up); 100% | Early reflections and the late tail apart; with Early reflections, the balance between them |
+| Low decay, Low crossover, High decay, High crossover | 1x, 250 Hz, 1x, 4 kHz | Decay by frequency: the lows and highs ring for these multiples of the decay |
+| Bell 1/2 freq and gain | 400 Hz and 3 kHz, 0 dB | EQ on the tail, with Low cut and High cut |
+| Mod sync, Mod note | off; 1/1 | Modulation rate in note lengths |
+| Duck release, Duck sync, Duck note | 250 ms; off; 1/8 | Ducking's release, in ms or synced |
+| Gate, Gate threshold, Gate length, Length sync, Length note | off; -30 dB; 400 ms; off; 1/4 | Gated reverb: open while the input is loud and for the length after, then shut in 10 ms |
+| Reverse | off | The tail reversed in windows of the gate length |
+| Mono bass | off (0) to 500 Hz | The tail's sides lose what's under it |
+| Shimmer, Shimmer interval | 50%; Octave up, Fifth up, Octave and fifth, Octave down | The Shimmer algorithm's amount and interval |
+
+52 presets: the 32 before, and one per algorithm, drum rooms, synced and gated snares, vocal
+halls and plates, synced pre-delays and tails, shimmer pads, a reverse swell.
+
+### Tests and CPU
+
+`engine/tests/TimeEffectTests.cpp`: note lengths; Echo's first repeat on 1/8., 1/16T, 1/8Q and
+1/4S at 90 and 140 BPM (within two samples, in the DSP and rendered in a song by name); feedback,
+freeze, self-oscillation under 0 dBFS, tempo changes in each time-change mode, ping-pong and
+mid/side, taps with and without groove, the input gate, mix 0 passing the input untouched, sample
+rates from 44.1 to 192 kHz, and no NaN, infinity or denormal (without flush-to-zero) for any
+character, routing and drive; Chamber's decay (60 dB in the decay time), pre-delay on its note,
+every algorithm dying away, freeze, decay by frequency, gate, mono bass, mix 0 and the same
+stress test; every preset of both played through the real plugins, unique parameter names and
+sensible ranges; old songs: the older controls by name in a rendered song, an older saved state,
+and the output at old settings matching the earlier code's (measured with it before the change).
+
+CPU on an Apple silicon Mac, one stereo instance at 48 kHz (the DSP alone, optimised; the hidden
+test `[.cpu]` measures it): Echo at its defaults about 0.5% of a core, with tape, flutter, smear,
+pitch and 16 filtered taps about 1.8%; Chamber at its defaults about 0.9%, Shimmer with density,
+decay by frequency, both bells, mono bass and reverse about 1%.
+
+Not done here: a listening test for metallic ringing at long decays (#60); clicks when an
+algorithm, character, routing or drive curve is switched while playing (they change at once);
+Simple Delay and Simple Reverb (#57, #58); the built-in effects' timing (#55) and the shared list
+in the engine (#53, #54); the agent setting times by name and reading back ms, and its MCP tests (#56).
 
 ## Sources
 

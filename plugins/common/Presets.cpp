@@ -3,10 +3,55 @@
 namespace gkp
 {
 
+struct PresetProcessor::Alias : public juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+{
+    PresetProcessor& owner;
+    juce::String from, to;
+    std::function<float (float)> convert;
+
+    Alias (PresetProcessor& o, juce::String f, juce::String t, std::function<float (float)> c)
+        : owner (o), from (std::move (f)), to (std::move (t)), convert (std::move (c)) {}
+
+    void parameterChanged (const juce::String&, float value) override
+    {
+        if (! owner.restoring)
+            forward (value);
+    }
+
+    void forward (float value)
+    {
+        if (auto* target = owner.state.getParameter (to))
+            target->setValueNotifyingHost (target->convertTo0to1 (convert ? convert (value) : value));
+
+        // A host doesn't hear of changes made while it's setting a parameter or loading a state:
+        // told again a moment later, it does.
+        triggerAsyncUpdate();
+    }
+
+    void handleAsyncUpdate() override
+    {
+        if (auto* target = owner.state.getParameter (to))
+            target->setValueNotifyingHost (target->getValue());
+    }
+};
+
 PresetProcessor::PresetProcessor (const BusesProperties& buses, const juce::String& name, juce::AudioProcessorValueTreeState::ParameterLayout layout,
                                   const std::vector<Preset>& p, bool synth)
     : AudioProcessor (buses), state (*this, nullptr, juce::Identifier (name), std::move (layout)), pluginName (name), presets (p), isSynth (synth)
 {
+}
+
+PresetProcessor::~PresetProcessor()
+{
+    for (auto& a : aliases)
+        state.removeParameterListener (a->from, a.get());
+}
+
+void PresetProcessor::alias (const juce::String& oldId, const juce::String& newId, std::function<float (float)> convert)
+{
+    jassert (state.getParameter (oldId) != nullptr && state.getParameter (newId) != nullptr);
+    auto& a = aliases.emplace_back (std::make_unique<Alias> (*this, oldId, newId, std::move (convert)));
+    state.addParameterListener (oldId, a.get());
 }
 
 bool PresetProcessor::isBusesLayoutSupported (const BusesLayout& layout) const
@@ -65,7 +110,23 @@ void PresetProcessor::setStateInformation (const void* data, int size)
         if (tree.hasType (state.state.getType()))
         {
             program = tree.getProperty ("program", 0);
-            state.replaceState (tree);
+
+            // Saved before a parameter was replaced: the new one takes the old one's value. (Asked
+            // before restoring, which adds what's missing to the tree.)
+            std::vector<Alias*> older;
+
+            for (auto& a : aliases)
+                if (! tree.getChildWithProperty ("id", a->to).isValid())
+                    older.push_back (a.get());
+
+            {
+                const juce::ScopedValueSetter<bool> quiet (restoring, true);
+                state.replaceState (tree);
+            }
+
+            for (auto* a : older)
+                if (auto* old = state.getRawParameterValue (a->from))
+                    a->forward (old->load());
         }
     }
 }

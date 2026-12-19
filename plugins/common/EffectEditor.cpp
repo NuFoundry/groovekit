@@ -11,6 +11,13 @@ namespace
 PadEffectEditor::PadEffectEditor (PresetProcessor& p, const juce::String& name, const juce::String& sub, juce::Colour a,
                                   std::vector<KnobSpec> knobSpecs, std::vector<ToggleSpec> toggleSpecs, std::vector<ChoiceSpec> choiceSpecs,
                                   std::vector<juce::String> params, const juce::String& x, const juce::String& y)
+    : PadEffectEditor (p, name, sub, a, std::vector<Page> { Page { {}, std::move (knobSpecs), std::move (toggleSpecs), std::move (choiceSpecs) } },
+                       std::move (params), x, y)
+{
+}
+
+PadEffectEditor::PadEffectEditor (PresetProcessor& p, const juce::String& name, const juce::String& sub, juce::Colour a,
+                                  std::vector<Page> pageSpecs, std::vector<juce::String> params, const juce::String& x, const juce::String& y)
     : AudioProcessorEditor (p), owner (p), theme (Theme::dark (a)), accent (a), title (name), subtitle (sub), look (theme), presets (p, theme),
       padParams (std::move (params)), xId (x), yId (y)
 {
@@ -18,19 +25,42 @@ PadEffectEditor::PadEffectEditor (PresetProcessor& p, const juce::String& name, 
     addAndMakeVisible (presets);
     auto& state = owner.state;
 
-    for (auto& k : knobSpecs)
-        addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (state, k.id, k.label, accent, theme, k.bipolar)));
-
-    for (auto& t : toggleSpecs)
+    for (auto& spec : pageSpecs)
     {
-        auto& button = toggles.emplace_back (std::make_unique<juce::TextButton> (t.label));
-        button->setClickingTogglesState (true);
-        toggleAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, t.id, *button));
-        addAndMakeVisible (*button);
+        auto& page = pages.emplace_back();
+        page.name = spec.name;
+
+        for (auto& k : spec.knobs)
+            addChildComponent (*page.knobs.emplace_back (std::make_unique<Knob> (state, k.id, k.label, accent, theme, k.bipolar)));
+
+        for (auto& t : spec.toggles)
+        {
+            auto& button = page.toggles.emplace_back (std::make_unique<juce::TextButton> (t.label));
+            button->setClickingTogglesState (true);
+            page.toggleAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, t.id, *button));
+            addChildComponent (*button);
+        }
+
+        for (auto& c : spec.choices)
+        {
+            addChildComponent (*page.choices.emplace_back (std::make_unique<ChoiceBox> (state, c.id, c.labels)));
+            page.captions.add (c.caption);
+        }
     }
 
-    for (auto& c : choiceSpecs)
-        addAndMakeVisible (*choices.emplace_back (std::make_unique<ChoiceBox> (state, c.id, c.labels)));
+    if (pages.size() > 1)
+    {
+        for (size_t i = 0; i < pages.size(); ++i)
+        {
+            auto& tab = tabs.emplace_back (std::make_unique<juce::TextButton> (pages[i].name));
+            tab->setClickingTogglesState (true);
+            tab->setRadioGroupId (0x7ab5);
+            tab->onClick = [this, i] { showPage (i); };
+            addAndMakeVisible (*tab);
+        }
+
+        tabs.front()->setToggleState (true, juce::dontSendNotification);
+    }
 
     juce::StringArray padNames;
 
@@ -43,8 +73,25 @@ PadEffectEditor::PadEffectEditor (PresetProcessor& p, const juce::String& name, 
     addAndMakeVisible (*yChoice);
 
     rebuildPad();
+    showPage (0);
     setSize (width, height);
     startTimerHz (30);
+}
+
+void PadEffectEditor::showPage (size_t index)
+{
+    currentPage = std::min (index, pages.size() - 1);
+
+    for (size_t i = 0; i < pages.size(); ++i)
+    {
+        const auto on = i == currentPage;
+        for (auto& k : pages[i].knobs) k->setVisible (on);
+        for (auto& t : pages[i].toggles) t->setVisible (on);
+        for (auto& c : pages[i].choices) c->setVisible (on);
+    }
+
+    resized();
+    repaint();
 }
 
 PadEffectEditor::~PadEffectEditor()
@@ -97,35 +144,70 @@ void PadEffectEditor::resized()
     r.removeFromLeft (12);
     controlsArea = r;
     auto grid = r;
-    const int columns = 4, cell = grid.getWidth() / columns, rowHeight = 64;
+
+    if (! tabs.empty())
+    {
+        auto line = grid.removeFromTop (24);
+        const auto tabWidth = line.getWidth() / static_cast<int> (tabs.size());
+
+        for (auto& tab : tabs)
+            tab->setBounds (line.removeFromLeft (tabWidth).reduced (2, 0));
+
+        grid.removeFromTop (8);
+    }
+
+    if (pages.empty())
+        return;
+
+    // The knobs in a grid, then the choices three to a line under their captions, then the toggles.
+    auto& page = pages[currentPage];
+    const int columns = 4, cell = grid.getWidth() / columns, rowHeight = tabs.empty() ? 64 : 58;
     int i = 0;
 
-    for (auto& k : knobs)
+    for (auto& k : page.knobs)
     {
         k->setBounds (grid.getX() + (i % columns) * cell, grid.getY() + (i / columns) * rowHeight, cell, rowHeight);
         ++i;
     }
 
-    // The choices on one line, the toggles on the next.
     auto below = grid.withTop (grid.getY() + ((i + columns - 1) / columns) * rowHeight + 6);
+    captionAreas.clear();
 
-    if (! choices.empty())
+    if (! page.choices.empty())
     {
-        auto line = below.removeFromTop (24);
+        const auto hasCaptions = std::any_of (page.captions.begin(), page.captions.end(), [] (auto& c) { return c.isNotEmpty(); });
+        const int perLine = std::min (3, static_cast<int> (page.choices.size()));
+        const int choiceWidth = std::min (150, (grid.getWidth() - 8 * (perLine - 1)) / perLine);
 
-        for (auto& c : choices)
+        for (size_t c = 0; c < page.choices.size(); c += static_cast<size_t> (perLine))
         {
-            c->setBounds (line.removeFromLeft (std::min (150, (grid.getWidth() - 8 * static_cast<int> (choices.size() - 1)) / static_cast<int> (choices.size()))));
-            line.removeFromLeft (8);
-        }
+            auto line = below.removeFromTop (hasCaptions ? 38 : 24);
 
-        below.removeFromTop (8);
+            for (size_t j = c; j < std::min (page.choices.size(), c + static_cast<size_t> (perLine)); ++j)
+            {
+                auto cellArea = line.removeFromLeft (choiceWidth);
+                line.removeFromLeft (8);
+
+                if (hasCaptions)
+                    captionAreas.emplace_back (cellArea.removeFromTop (14), page.captions[static_cast<int> (j)]);
+
+                page.choices[j]->setBounds (cellArea);
+            }
+
+            below.removeFromTop (8);
+        }
     }
 
     auto line = below.removeFromTop (24);
 
-    for (auto& t : toggles)
+    for (auto& t : page.toggles)
     {
+        if (line.getWidth() < 90)
+        {
+            below.removeFromTop (6);
+            line = below.removeFromTop (24);
+        }
+
         t->setBounds (line.removeFromLeft (90));
         line.removeFromLeft (8);
     }
@@ -145,6 +227,13 @@ void PadEffectEditor::paint (juce::Graphics& g)
 
     g.setColour (theme.panel);
     g.fillRoundedRectangle (controlsArea.toFloat().expanded (6, 4), 8);
+
+    g.setColour (theme.faint);
+    g.setFont (font (9));
+
+    for (auto& [area, caption] : captionAreas)
+        g.drawText (caption, area, juce::Justification::bottomLeft);
+
     drawStatus (g, statusArea);
 }
 

@@ -25,6 +25,9 @@ inline double noteHz (double note)      { return 440.0 * std::pow (2.0, (note - 
 inline float softClip (float x)         { return std::tanh (x); }
 inline float lerp (float a, float b, float t) { return a + (b - a) * t; }
 
+/** Zero for values too small to hear, so feedback paths never sink into denormals. */
+inline float flush (float x)            { return std::abs (x) < 1.0e-15f ? 0.0f : x; }
+
 /** Equal-power gains for a pan position (-1 to 1), 1 each in the centre. */
 inline std::pair<float, float> panGains (float pan)
 {
@@ -262,6 +265,16 @@ struct Allpass
         line.push (x + gain * delayed);
         return y;
     }
+
+    /** The true all-pass (process() lifts some frequencies a little): unity gain at every
+        frequency, so it can sit inside a feedback loop. */
+    float processExact (float x)
+    {
+        const auto delayed = line.readInt (length);
+        const auto v = flush (x + gain * delayed);
+        line.push (v);
+        return delayed - gain * v;
+    }
 };
 
 /** A level follower for ducking and meters. */
@@ -317,5 +330,106 @@ inline juce::StringArray divisionNames()
     for (auto& d : divisions()) names.add (d.name);
     return names;
 }
+
+//==============================================================================
+/** A note length for a synced time: its name, and its length in beats (quarter notes) or, for
+    the bars, in bars. "." is dotted, "T" triplet (3 in the time of 2: "1/16T" is the "1/24"),
+    "Q" quintuplet (5 in the time of 4) and "S" septuplet (7 in the time of 4). */
+struct NoteValue
+{
+    const char* name;
+    double length;
+    bool bars = false;
+};
+
+/** Every note length a synced time can take, shortest first. Saved songs keep the index, so the
+    list only ever grows at its end. */
+inline const std::vector<NoteValue>& noteValues()
+{
+    static const std::vector<NoteValue> list {
+        { "1/64T", 1.0 / 24 }, { "1/64", 1.0 / 16 }, { "1/32T", 1.0 / 12 }, { "1/64.", 3.0 / 32 }, { "1/32", 1.0 / 8 },
+        { "1/16S", 1.0 / 7 }, { "1/16T", 1.0 / 6 }, { "1/32.", 3.0 / 16 }, { "1/16Q", 1.0 / 5 }, { "1/16", 1.0 / 4 },
+        { "1/8S", 2.0 / 7 }, { "1/8T", 1.0 / 3 }, { "1/16.", 3.0 / 8 }, { "1/8Q", 2.0 / 5 }, { "1/8", 1.0 / 2 },
+        { "1/4S", 4.0 / 7 }, { "1/4T", 2.0 / 3 }, { "1/8.", 3.0 / 4 }, { "1/4Q", 4.0 / 5 }, { "1/4", 1 },
+        { "1/2T", 4.0 / 3 }, { "1/4.", 3.0 / 2 }, { "1/2", 2 }, { "1/1T", 8.0 / 3 }, { "1/2.", 3 },
+        { "1/1", 4 }, { "1/1.", 6 }, { "2 bars", 2, true }, { "4 bars", 4, true }, { "8 bars", 8, true },
+    };
+    return list;
+}
+
+inline juce::StringArray noteNames()
+{
+    juce::StringArray names;
+    for (auto& n : noteValues()) names.add (n.name);
+    return names;
+}
+
+/** Where a name sits in noteValues(), or -1. The older list's "2/1" is two bars. */
+inline int findNote (const juce::String& name)
+{
+    return noteNames().indexOf (name == "2/1" ? juce::String ("2 bars") : name);
+}
+
+/** A note length in seconds at a tempo, with bars as long as the time signature makes them. */
+inline double noteSeconds (int index, double bpm, double beatsPerBar = 4)
+{
+    const auto& list = noteValues();
+    const auto& n = list[static_cast<size_t> (juce::jlimit (0, static_cast<int> (list.size()) - 1, index))];
+    return (n.bars ? n.length * beatsPerBar : n.length) * 60.0 / std::max (1.0, bpm);
+}
+
+
+/** A bell (peaking) filter, the classic biquad: boost or cut around a frequency. */
+struct Bell
+{
+    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+
+    void set (double sampleRate, float hz, float gainDb, float q = 0.9f)
+    {
+        const auto a = std::pow (10.0, gainDb / 40.0);
+        const auto w = twoPi * juce::jlimit (20.0, sampleRate * 0.45, static_cast<double> (hz)) / sampleRate;
+        const auto alpha = std::sin (w) / (2.0 * std::max (0.1f, q));
+        const auto a0 = 1 + alpha / a;
+        b0 = static_cast<float> ((1 + alpha * a) / a0);
+        b1 = static_cast<float> (-2 * std::cos (w) / a0);
+        b2 = static_cast<float> ((1 - alpha * a) / a0);
+        a1 = b1;
+        a2 = static_cast<float> ((1 - alpha / a) / a0);
+    }
+
+    float process (float x)
+    {
+        const auto y = b0 * x + z1;
+        z1 = flush (b1 * x - a1 * y + z2);
+        z2 = flush (b2 * x - a2 * y);
+        return y;
+    }
+
+    void reset()    { z1 = z2 = 0; }
+};
+
+/** A pitch shifter of two read heads sweeping through a short delay, each faded in and out so
+    one is always in the middle of its sweep. A ratio of 2 is an octave up, 0.5 an octave down,
+    and -1 plays the sound backwards in windows of the window's length (reverse). */
+struct PitchShifter
+{
+    DelayLine line;
+    double phase = 0;
+    float window = 2048;
+
+    void prepare (int maxWindowSamples)     { line.prepare (maxWindowSamples + 8); phase = 0; }
+    void setWindow (float samples)          { window = juce::jlimit (16.0f, static_cast<float> (line.size() - 8), samples); }
+    void clear()                            { line.clear(); phase = 0; }
+
+    float process (float x, float ratio)
+    {
+        line.push (x);
+        phase = wrap (phase + (1.0 - ratio) / window);
+        const auto other = wrap (phase + 0.5);
+        const auto g1 = static_cast<float> (std::sin (juce::MathConstants<double>::pi * phase));
+        const auto g2 = static_cast<float> (std::sin (juce::MathConstants<double>::pi * other));
+        return line.read (static_cast<float> (phase) * window + 1) * g1 + line.read (static_cast<float> (other) * window + 1) * g2;
+    }
+};
 
 } // namespace gkp::dsp

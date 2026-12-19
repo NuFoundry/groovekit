@@ -24,6 +24,7 @@ class PresetProcessor : public juce::AudioProcessor
 public:
     PresetProcessor (const BusesProperties&, const juce::String& name, juce::AudioProcessorValueTreeState::ParameterLayout,
                      const std::vector<Preset>& presets, bool synth);
+    ~PresetProcessor() override;
 
     juce::AudioProcessorValueTreeState state;
     juce::MidiKeyboardState keyboardState;
@@ -61,7 +62,18 @@ protected:
     /** The editor's keyboard notes, merged into the block's MIDI. */
     void mergeKeyboard (juce::MidiBuffer&, int numSamples);
 
+    /** An older parameter kept so that songs saved with it (or setting it) sound as they did:
+        whenever it changes, the parameter that replaced it follows, its value passed through
+        convert (old units to new; for choices, old index to new index). A saved state that has
+        the new parameter already isn't touched. Call from the constructor, older first in the
+        layout. */
+    void alias (const juce::String& oldId, const juce::String& newId, std::function<float (float)> convert = {});
+
 private:
+    struct Alias;
+    std::vector<std::unique_ptr<Alias>> aliases;
+    bool restoring = false;
+
     const juce::String pluginName;
     const std::vector<Preset>& presets;
     const bool isSynth;
