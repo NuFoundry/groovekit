@@ -83,8 +83,17 @@ namespace
         return sum;
     }
 
-    // The envelope from the sidechain, eight octaves up at full level, and the LFO still.
-    const Json envelopeFromKey { { "Envelope source", 1 }, { "Envelope amount", 1 }, { "LFO depth", 0 }, { "Frequency", 0.1 } };
+    /** The envelope from the sidechain, eight octaves up at full level, and the LFO still (Swirl's
+        sweep starting low, so the pad's bass hears it move). */
+    Json envelopeFromKey (const juce::String& plugin)
+    {
+        Json params { { "Envelope source", 1 }, { "Envelope amount", 1 }, { "LFO depth", 0 } };
+
+        if (plugin == "Swirl Phaser")
+            params["Frequency"] = 0.1;
+
+        return params;
+    }
 }
 
 TEST_CASE ("A plugin effect's sidechain is saved, loaded and checked like a built-in effect's")
@@ -120,8 +129,8 @@ TEST_CASE ("The kick drives Swirl's and Reel's sweep through the plugin sidechai
     for (const auto* plugin : { "Swirl Phaser", "Reel Flanger" })
     {
         INFO (plugin);
-        const auto keyed = render (keyedSong (plugin, envelopeFromKey, true), "sweep-keyed");
-        const auto unkeyed = render (keyedSong (plugin, envelopeFromKey, false), "sweep-unkeyed");
+        const auto keyed = render (keyedSong (plugin, envelopeFromKey (plugin), true), "sweep-keyed");
+        const auto unkeyed = render (keyedSong (plugin, envelopeFromKey (plugin), false), "sweep-unkeyed");
         const auto own = render (keyedSong (plugin, Json::object(), true), "sweep-key-unused");
         const auto ownAgain = render (keyedSong (plugin, Json::object(), false), "sweep-key-unused-again");
 

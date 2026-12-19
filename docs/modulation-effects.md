@@ -30,9 +30,11 @@ Reel at 2x about 0.25% plus the oversampling. Where the build differs from the p
 dual mode puts the second phaser half an octave above the first with its own depth; the endless
 modes take their saw from the LFO's phase (its rate or note), the envelope and steps shift the
 whole sweep; Reel's dry is held back 3 ms in every mode (so automating the mode never changes the
-latency) and its feedback loop is as long as the wet's delay against the dry. Not built yet (#66):
-reading the live sweep position and cycle back through the agent's tools (the instructions give
-the cycle from the tempo instead), and a test of Reel's aliasing at 2x.
+latency), its feedback loop is as long as the wet's delay against the dry, and it reads its
+delay line with 6-point (Lagrange) interpolation. A 15 kHz sine through a deep 10 Hz sweep (0.5 to
+4 ms) at 2x leaves about -62 dBFS below 8 kHz, short of the -70 dBFS proposed (the cubic read left
+-43; 4x reaches about -68). Not built yet (#66): reading the live sweep position and cycle back
+through the agent's tools (the instructions give the cycle from the tempo instead).
 Section 1 below describes the state before phase 1.
 
 Where the pieces are: everything in `plugins/common/Dsp.h` (`gkp::dsp`), which the engine's

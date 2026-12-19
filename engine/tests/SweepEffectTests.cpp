@@ -7,6 +7,7 @@
 #include "swirl/Source/Parameters.h"
 #include "swirl/Source/Phaser.h"
 #include "swirl/Source/PluginProcessor.h"
+#include "Oversampler.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -472,6 +473,75 @@ TEST_CASE ("Reel stays under 0 dBFS at full feedback and drive, in every mode an
             }
         }
     }
+}
+
+TEST_CASE ("Reel at 2x keeps a deep, fast sweep of a 15 kHz sine nearly free of aliasing")
+{
+    // The sweep (0.5 to 4 ms at 10 Hz) shifts the sine by up to a tenth or so either way; anything
+    // well below that is aliasing or the reads' interpolation error. With the 6-point reads it
+    // measures about -62 dBFS (the cubic's was -43), short of the -70 the issue asked for.
+    constexpr double rate = 48000;
+    constexpr int size = 1 << 16, block = 512;
+    auto s = cleanFlanger (0.5f);
+    s.depth = 3;
+    s.mix = 1;
+
+    reel::Flanger flanger;
+    const int factor = 2;
+    flanger.prepare (rate * factor);
+    gkp::dsp::Oversampler oversampler;
+    oversampler.prepare (factor, block, 2);
+
+    juce::AudioBuffer<float> audio (2, size + 8192);
+    const auto tone = sine (15000, rate, 1.0f);
+
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+        audio.setSample (0, i, tone (i)), audio.setSample (1, i, tone (i));
+
+    int done = 0;
+    juce::dsp::AudioBlock<float> all (audio);
+
+    for (int start = 0; start < audio.getNumSamples(); start += block)
+    {
+        oversampler.process (all.getSubBlock (static_cast<size_t> (start), static_cast<size_t> (block)), [&] (juce::dsp::AudioBlock<float> up)
+        {
+            auto* l = up.getChannelPointer (0);
+            auto* r = up.getChannelPointer (1);
+
+            for (size_t i = 0; i < up.getNumSamples(); ++i, ++done)
+            {
+                if (done % (tick * factor) == 0)
+                {
+                    const auto u = static_cast<float> (0.5 + 0.5 * std::sin (2 * pi * 10 * done / (rate * factor)));
+                    flanger.control (s, { u, u }, 0, { 0, 0 }, false, tick * factor);
+                }
+
+                flanger.process (l[i], r[i]);
+            }
+        });
+    }
+
+    // A Hann-windowed spectrum of the last part: the power below 8 kHz against a full-scale sine's.
+    juce::dsp::FFT fft (16);
+    std::vector<float> data (2 * size, 0.0f);
+    double window = 0;
+
+    for (int i = 0; i < size; ++i)
+    {
+        const auto w = 0.5 - 0.5 * std::cos (2 * pi * i / size);
+        data[static_cast<size_t> (i)] = static_cast<float> (w * audio.getSample (0, audio.getNumSamples() - size + i));
+        window += w;
+    }
+
+    fft.performFrequencyOnlyForwardTransform (data.data());
+    double below = 0;
+
+    for (int bin = 2; bin < static_cast<int> (8000.0 / rate * size); ++bin)
+        below += std::pow (data[static_cast<size_t> (bin)] / (window / 2), 2.0);
+
+    const auto db = 10 * std::log10 (below + 1e-30);
+    INFO ("aliasing below 8 kHz: " << db << " dBFS");
+    CHECK (db < -60);
 }
 
 TEST_CASE ("Reel never puts out a NaN or a denormal, and silence stays silent")

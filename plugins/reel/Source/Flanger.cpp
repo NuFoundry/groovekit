@@ -3,6 +3,36 @@
 namespace reel
 {
 
+namespace
+{
+    /** A sixth-order (6-point Lagrange) read of the line, delaySamples ago: far cleaner than the
+        cubic at a fast-moving read of high notes (the deep, fast sweeps), where the cubic's error
+        turns into tones below the note. Near the newest samples, the cubic. */
+    float readSmooth (const gkp::dsp::DelayLine& line, float delaySamples)
+    {
+        if (delaySamples < 3.0f)
+            return line.readCubic (delaySamples);
+
+        const auto d = std::min (delaySamples, static_cast<float> (line.size() - 4));
+        const auto whole = static_cast<int> (d);
+        const auto x = d - static_cast<float> (whole) + 2.0f;
+        float out = 0;
+
+        for (int k = 0; k < 6; ++k)
+        {
+            float w = 1;
+
+            for (int j = 0; j < 6; ++j)
+                if (j != k)
+                    w *= (x - static_cast<float> (j)) / static_cast<float> (k - j);
+
+            out += w * line.at (whole - 2 + k);
+        }
+
+        return out;
+    }
+}
+
 float noteDelayMs (int midiNote)
 {
     return static_cast<float> (1000.0 / gkp::dsp::noteHz (midiNote));
@@ -157,7 +187,7 @@ float Channel::process (float x)
     {
         delay[i] += delayStep[i];
         fade[i] += fadeStep[i];
-        const auto tap = line.readCubic (std::max (1.0f, std::abs (delay[i])));
+        const auto tap = readSmooth (line, std::max (1.0f, std::abs (delay[i])));
         back += taps == 2 ? fade[i] * tap : tap;
     }
 
@@ -176,7 +206,7 @@ float Channel::process (float x)
 
     for (size_t i = 0; i < taps; ++i)
     {
-        const auto tap = line.readCubic (1.0f + static_cast<float> (headroom) + delay[i]);
+        const auto tap = readSmooth (line, 1.0f + static_cast<float> (headroom) + delay[i]);
         w += taps == 2 ? fade[i] * tap : tap;
     }
 
