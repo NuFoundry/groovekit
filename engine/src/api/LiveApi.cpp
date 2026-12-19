@@ -513,9 +513,27 @@ Json ApiHandler::callPlugins (const std::string& method, const Json& params, Cli
             if (! all || matching++ >= limit)
                 continue;
 
-            parameters.push_back ({ { "id", p->paramID.toStdString() }, { "name", p->getParameterName().toStdString() },
-                                    { "value", std::round (p->getCurrentNormalisedValue() * 1000.0) / 1000.0 },
-                                    { "text", p->getCurrentValueAsStringWithLabel().toStdString() } });
+            Json entry { { "id", p->paramID.toStdString() }, { "name", p->getParameterName().toStdString() },
+                         { "value", std::round (p->getCurrentNormalisedValue() * 1000.0) / 1000.0 },
+                         { "text", p->getCurrentValueAsStringWithLabel().toStdString() } };
+
+            // Its range as the plugin writes it, and a stepped parameter's options by name (the
+            // n-th of N at normalized value n / (N - 1)).
+            const auto range = p->getValueRange();
+            entry["from"] = p->valueToString (range.getStart()).toStdString();
+            entry["to"] = p->valueToString (range.getEnd()).toStdString();
+
+            if (const auto states = p->getNumberOfStates(); states >= 2 && states <= 128)
+            {
+                auto choices = Json::array();
+
+                for (int n = 0; n < states; ++n)
+                    choices.push_back (p->valueToString (range.getStart() + range.getLength() * static_cast<float> (n) / static_cast<float> (states - 1)).toStdString());
+
+                entry["choices"] = choices;
+            }
+
+            parameters.push_back (std::move (entry));
         }
 
         auto result = PluginCatalog::toJson (*desc);

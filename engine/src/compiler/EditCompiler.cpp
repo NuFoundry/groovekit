@@ -172,29 +172,39 @@ namespace
             timeSig->denominator = project.timeSignature.denominator;
         }
 
-        /** Effects keyed by another channel or insert hear its track on two more inputs. */
+        /** Effects keyed by another channel or insert hear its track on two more inputs: a
+            built-in effect on its inputs 3 and 4, a plugin on its sidechain bus (enabled when it
+            loads, its channels after the main input's). */
         void connectSidechains()
         {
             for (auto& insert : project.mixer.inserts)
             {
                 for (auto& effect : insert.effects)
                 {
-                    auto builtin = std::get_if<BuiltinEffect> (&effect);
+                    const auto& sidechain = std::visit ([] (auto& e) -> const std::optional<Id>& { return e.sidechain; }, effect);
 
-                    if (builtin == nullptr || ! builtin->sidechain)
+                    if (! sidechain)
                         continue;
 
                     te::AudioTrack* source = nullptr;
 
-                    if (auto it = result.insertTracks.find (*builtin->sidechain); it != result.insertTracks.end())
+                    if (auto it = result.insertTracks.find (*sidechain); it != result.insertTracks.end())
                         source = it->second;
-                    else if (auto ch = result.channelTracks.find (*builtin->sidechain); ch != result.channelTracks.end())
+                    else if (auto ch = result.channelTracks.find (*sidechain); ch != result.channelTracks.end())
                         source = ch->second;
 
                     if (source == nullptr)
                         continue;
 
-                    auto* plugin = effectPlugins.at (insert.id).at (builtin->id).plugin;
+                    auto* plugin = effectPlugins.at (insert.id).at (getEffectId (effect)).plugin;
+
+                    // A plugin without a sidechain input has nowhere to hear it.
+                    juce::StringArray inputs;
+                    plugin->getChannelNames (&inputs, nullptr);
+
+                    if (std::holds_alternative<PluginEffect> (effect) && inputs.size() < 3)
+                        continue;
+
                     plugin->setSidechainSourceID (source->itemID);
                     plugin->guessSidechainRouting();
                 }
