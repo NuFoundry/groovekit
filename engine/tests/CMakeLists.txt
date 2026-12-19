@@ -41,7 +41,7 @@ if(WIN32)
     target_sources(gk_tests PRIVATE ../windows/utf8.manifest)
 endif()
 target_precompile_headers(gk_tests PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:<tracktion_engine/tracktion_engine.h>>" "$<$<COMPILE_LANGUAGE:CXX>:<nlohmann/json.hpp>>" "$<$<COMPILE_LANGUAGE:CXX>:<catch2/catch_test_macros.hpp>>")
-add_dependencies(gk_tests Triad_VST3 Groove8_VST3 Groove3_VST3 Echo_VST3 Chamber_VST3)
+add_dependencies(gk_tests Triad_VST3 Groove8_VST3 Groove3_VST3 Echo_VST3 Chamber_VST3 Swirl_VST3 Reel_VST3)
 
 include(Catch)
 catch_discover_tests(gk_tests
