@@ -121,6 +121,8 @@ GrooveKit's own instruments and effects come with the app as VST3s, ready in any
 - **Groove-3**: GrooveKit's homage to the acid bass line synthesizer of 1981, with the controls its best-known modifications added. A saw or a square into a modelled four-pole diode ladder, accents whose filter sweep climbs when they come in a row, slides between held notes; then separate decays for accented notes and the volume, a soft attack, a longer slide, filter tracking and filter FM, overdrive, a muffler, a sub oscillator, a resonance that can sing on its own and a pedal distortion, with 25 presets. Its step section (note, accent, slide, tie and rest per step, a one-octave keyboard to write with, 16 lines to start from) edits the GrooveKit pattern selected in the app, writing ties and slides as note lengths; in other hosts it plays a line of its own with the song.
 - **Chamber Reverb**: an algorithmic reverb from small rooms to endless washes, with early reflections, modulation, ducking and freeze, played from an X/Y pad.
 - **Echo Delay**: a stereo delay synced to the tempo, with ping-pong and dual times, tape saturation and wow, diffusion, dub feedback, ducking and freeze, played from an X/Y pad.
+- **Swirl Phaser**: a phaser from the classic four-stage swirl to 24 stages, notch filters, dual phasers and endless sweeps, moved by an LFO locked to the bar, an envelope (also from a sidechain, the kick driving the sweep) or steps.
+- **Reel Flanger**: a flanger, classic, through zero or endless, with its comb tuned to a note, tape and bucket-brigade character, and the same modulation as Swirl.
 
 ## Repository layout
 

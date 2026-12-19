@@ -554,7 +554,8 @@
         "id": { "$ref": "#/$defs/Id" },
         "plugin": { "$ref": "#/$defs/PluginRef" },
         "bypass": { "type": "boolean", "default": false },
-        "mix": { "description": "How much of the effect is heard: 0 is the signal as it comes in, 1 only the effect's output (delay-compensated, so it works for any effect). Automatable as the effect parameter \"mix\".", "type": "number", "minimum": 0, "maximum": 1, "default": 1 }
+        "mix": { "description": "How much of the effect is heard: 0 is the signal as it comes in, 1 only the effect's output (delay-compensated, so it works for any effect). Automatable as the effect parameter \"mix\".", "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+        "sidechain": { "description": "A channel or insert whose sound goes to the plugin's sidechain input (its second input, as hosts route a key): Swirl Phaser's and Reel Flanger's envelope follows it when its \"Envelope source\" is Sidechain (the kick driving the sweep). A channel that plays audio clips can't: key from its insert. An insert can't key from itself or from an insert it feeds. Plugins without a sidechain input ignore it.", "$ref": "#/$defs/Id" }
       }
     }
   }

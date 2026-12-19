@@ -216,6 +216,57 @@ describe.skipIf(!existsSync(enginePath))("MCP tools against a running engine", (
     await engine.call("suggestions.configure", { enabled: false });
   });
 
+  it("inserts the phasers and flangers, syncs them by note name, keys and automates them, and renders the same twice", async () => {
+    const insert = "sweeps";
+    const setup = await call("edit_project", {
+      label: "Sweeps",
+      commands: [
+        { type: "addInsert", insert: { id: insert } },
+        { type: "addChannel", channel: { id: "pad", insert, instrument: { type: "sampler", layers: [{ id: "l", sample: join(fixtures, "beep.wav"), pitchTracking: false }] } } },
+        { type: "addChannel", channel: { id: "kick", instrument: { type: "sampler", layers: [{ id: "l", sample: join(fixtures, "beep.wav") }] } } },
+        { type: "addPattern", pattern: { id: "sweep", notes: [0, 960, 1920, 2880].flatMap((start) => [
+          { channel: "pad", start, length: 900, velocity: 110 }, { channel: "kick", start, length: 120, velocity: 127 }]) } },
+        { type: "addClip", clip: { type: "pattern", id: "s1", row: 0, start: 0, length: 7680, pattern: "sweep" } },
+        { type: "addEffect", insert, effect: { type: "builtin", id: "phaser", kind: "phaser", params: { sync: 25 } } },
+        { type: "addEffect", insert, effect: { type: "builtin", id: "flanger", kind: "flanger", params: { sync: 27 } } },
+      ],
+    });
+    expect(setup.error).toBeUndefined();
+
+    // GrooveKit's own complex ones: their note choices by name, each at its share of the list.
+    for (const name of ["Swirl Phaser", "Reel Flanger"]) {
+      const listed = await call("plugins", { query: name });
+      const uid = listed.value.plugins.find((p: { name: string }) => p.name === name).uid;
+      const described = await call("describe_plugin", { uid, query: "Division" });
+      const division = described.value.parameters.find((p: { name: string }) => p.name === "Division");
+      for (const note of ["1/1", "2 bars", "1/16T", "32 bars"]) expect(division.choices).toContain(note);
+      const at = (note: string) => division.choices.indexOf(note) / (division.choices.length - 1);
+      expect(described.value.presets.length).toBeGreaterThanOrEqual(20);
+
+      const id = name.split(" ")[0].toLowerCase();
+      const added = await call("edit_project", {
+        commands: [
+          { type: "addEffect", insert, effect: { type: "plugin", id, sidechain: "kick",
+            plugin: { ...described.value.pluginRef, preset: name === "Swirl Phaser" ? "Synced: Bar Sweep" : "Synced: Drum Bus Bar Sweep", params: { Sync: 1, Division: at("1/2"), "Envelope source": 1 } } } },
+          { type: "addClip", clip: { type: "automation", id: `${id}-depth`, row: 1, start: 0, length: 7680,
+            target: { scope: "effect", insert, effect: id, param: "Depth" }, points: [{ time: 0, value: 0.2 }, { time: 7680, value: 0.8 }] } },
+        ],
+      });
+      expect(added.error).toBeUndefined();
+    }
+
+    const summary = await call("get_summary");
+    const sweeps = summary.value.mixer.find((i: { id: string }) => i.id === insert);
+    expect(sweeps.effects.filter((e: { sidechain?: string }) => e.sidechain === "kick")).toHaveLength(2);
+
+    // Locked to the bar: two renders of the same song are the same.
+    const first = await call("render", { endBar: 2 });
+    const second = await call("render", { endBar: 2 });
+    expect(first.error).toBeUndefined();
+    expect(second.value.analysis.integratedLufs).toBe(first.value.analysis.integratedLufs);
+    expect(second.value.analysis.peakDb).toBe(first.value.analysis.peakDb);
+  });
+
   it("serves the schema and the effect catalogue", async () => {
     const schema = await client.callTool({ name: "get_schema", arguments: {} });
     expect((schema as any).content[0].text).toContain("export interface Channel");

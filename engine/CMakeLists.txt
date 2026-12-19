@@ -200,7 +200,7 @@ if(WIN32)
     target_sources(groovekit-engine PRIVATE windows/utf8.manifest)
 endif()
 target_link_libraries(groovekit-engine PRIVATE gk_engine juce::juce_recommended_warning_flags)
-add_dependencies(groovekit-engine Triad_VST3 Quartet_VST3 Sextet_VST3 Kessel_VST3 Groove8_VST3 Groove9_VST3 Groove3_VST3 Chamber_VST3 Echo_VST3)
+add_dependencies(groovekit-engine Triad_VST3 Quartet_VST3 Sextet_VST3 Kessel_VST3 Groove8_VST3 Groove9_VST3 Groove3_VST3 Chamber_VST3 Echo_VST3 Swirl_VST3 Reel_VST3)
 
 if(GK_BUILD_TESTS)
     add_subdirectory(tests)

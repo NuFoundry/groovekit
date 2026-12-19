@@ -221,6 +221,9 @@ Json summarizeProject (const Project& project)
                 j["plugin"] = std::get<PluginEffect> (e).plugin.name;
             }
 
+            if (const auto& key = std::visit ([] (auto& effect) -> const std::optional<Id>& { return effect.sidechain; }, e))
+                j["sidechain"] = *key;
+
             effects.push_back (std::move (j));
         }
 

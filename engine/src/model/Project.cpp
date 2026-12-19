@@ -972,12 +972,13 @@ namespace
 
                 for (size_t e = 0; e < insert.effects.size(); ++e)
                 {
-                    auto builtin = std::get_if<BuiltinEffect> (&insert.effects[e]);
+                    // Built-in effects and plugins alike (a plugin hears it on its sidechain input).
+                    const auto& sidechain = std::visit ([] (auto& effect) -> const std::optional<Id>& { return effect.sidechain; }, insert.effects[e]);
 
-                    if (builtin == nullptr || ! builtin->sidechain)
+                    if (! sidechain)
                         continue;
 
-                    const auto& source = *builtin->sidechain;
+                    const auto& source = *sidechain;
                     const auto path = at (at ("/mixer/inserts", i) + "/effects", e) + "/sidechain";
 
                     if (findInsert (project, source) != nullptr)

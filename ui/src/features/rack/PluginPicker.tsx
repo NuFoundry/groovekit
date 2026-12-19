@@ -31,6 +31,8 @@ export const OWN_PLUGINS: Record<string, string> = {
   "Groove-3": "acid bass line synth with slides and accents",
   "Chamber Reverb": "rooms to endless washes",
   "Echo Delay": "tape and dub on the tempo",
+  "Swirl Phaser": "from four stages to endless sweeps",
+  "Reel Flanger": "through zero and tuned",
 };
 
 /** GrooveKit's own plugins that songs saved before have under an earlier name. */

@@ -13,10 +13,28 @@ website never name other music software or hardware products (see `AGENTS.md`).
 ## Status (19 December 2026)
 
 Phase 1 is built: the shared modulation pieces (#65), the Simple Phaser (#67) and the Simple
-Flanger (#68), with Paul's decisions of 19 December 2026 (names: Swirl for the complex phaser,
-Reel for the complex flanger; the built-in phaser may sound slightly different in old songs, see
-`CHANGELOG.md`; Swirl and Reel get a sidechain input, which needs plugin sidechain routing).
-Swirl (#69), Reel (#70), the plugin sidechain routing and agent control (#66) come next.
+Flanger (#68), with Paul's decisions of 19 December 2026 (names: Swirl Phaser for the complex
+phaser, Reel Flanger for the complex flanger; the built-in phaser may sound slightly different in
+old songs, see `CHANGELOG.md`; Swirl and Reel get a sidechain input, which needs plugin sidechain
+routing).
+
+Phase 2 is built too: Swirl Phaser (#69, `plugins/swirl`), Reel Flanger (#70, `plugins/reel`),
+plugin sidechain routing (a plugin effect's `sidechain`, routed to the plugin's sidechain bus by
+`EditCompiler::connectSidechains`) and most of the agent control (#66). Their shared modulation
+(LFO, envelope, steps, stereo modes, parameters) is `plugins/common/SweepModulation.h`, the
+processor around it (play head, sidechain bus, oversampling, control ticks every 16 samples)
+`plugins/common/SweepProcessor.h`. Tests: `engine/tests/SweepEffectTests.cpp` (the DSP) and
+`SweepPluginTests.cpp` (sidechain routing, renders, latency). Measured CPU (48 kHz, stereo,
+Apple silicon, the DSP test): Swirl at 24 stages with every modulation on about 0.8% of a core,
+Reel at 2x about 0.25% plus the oversampling. Where the build differs from the proposal: Swirl's
+dual mode puts the second phaser half an octave above the first with its own depth; the endless
+modes take their saw from the LFO's phase (its rate or note), the envelope and steps shift the
+whole sweep; Reel's dry is held back 3 ms in every mode (so automating the mode never changes the
+latency), its feedback loop is as long as the wet's delay against the dry, and it reads its
+delay line with 6-point (Lagrange) interpolation. A 15 kHz sine through a deep 10 Hz sweep (0.5 to
+4 ms) at 2x leaves about -62 dBFS below 8 kHz, short of the -70 dBFS proposed (the cubic read left
+-43; 4x reaches about -68). Not built yet (#66): reading the live sweep position and cycle back
+through the agent's tools (the instructions give the cycle from the tempo instead).
 Section 1 below describes the state before phase 1.
 
 Where the pieces are: everything in `plugins/common/Dsp.h` (`gkp::dsp`), which the engine's
